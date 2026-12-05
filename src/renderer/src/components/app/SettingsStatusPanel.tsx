@@ -33,8 +33,8 @@ import type { ComponentProps } from "react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
-import { SegmentedControl } from "@/components/ui/segmented-control";
-import { SettingsSection } from "@/components/ui/surface";
+import { SelectMenu } from "@/components/ui/select-menu";
+import { SettingsDivider, SettingsSection } from "@/components/ui/surface";
 import type {
   DesktopSnapshot,
   AppIconId,
@@ -53,7 +53,6 @@ import type {
 } from "@shared/contracts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -61,6 +60,7 @@ import {
   DialogContent,
   DialogFooter,
   DialogHeader,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -173,10 +173,10 @@ function SourceGroupEditor({
         {entries.map((entry, index) => (
           <div
             className={cn(
-              "settings-choice grid gap-2 bg-background p-2 transition-colors md:items-end",
+              "settings-choice grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 bg-background p-2 transition-colors @min-[48rem]:items-end",
               group === "python"
-                ? "md:grid-cols-[auto_minmax(120px,0.8fr)_minmax(220px,1.4fr)_minmax(120px,0.7fr)_minmax(130px,0.7fr)_auto]"
-                : "md:grid-cols-[auto_minmax(140px,0.8fr)_minmax(260px,1.5fr)_minmax(130px,0.7fr)_auto]",
+                ? "@min-[48rem]:grid-cols-[auto_minmax(0,0.8fr)_minmax(0,1.4fr)_minmax(0,0.7fr)_minmax(0,0.7fr)_auto]"
+                : "@min-[48rem]:grid-cols-[auto_minmax(0,0.8fr)_minmax(0,1.5fr)_minmax(0,0.7fr)_auto]",
               draggingIndex === index && "settings-choice-selected bg-primary/5",
             )}
             key={`${entry.id}-${index}`}
@@ -351,8 +351,8 @@ function PathField({
   onOpen?: (value: string) => void;
 }): React.JSX.Element {
   return (
-    <div className="min-w-0 space-y-1">
-      <span className="text-[10px] font-semibold uppercase text-muted-foreground">
+    <div className="settings-control-row min-w-0">
+      <span className="text-sm font-medium">
         {label}
       </span>
       <div className="flex min-w-0 items-start gap-2">
@@ -380,7 +380,7 @@ function PathField({
 
 function AppearanceAccentControl({ appearance }: { appearance: AppearanceApi }): React.JSX.Element {
   return (
-    <SettingsSection className="grid gap-2">
+    <div className="settings-control-row">
       <div className="min-w-0">
         <p className="text-sm font-medium">主题色</p>
         <p className="mt-1 text-xs text-muted-foreground">用于按钮、重点数字和选中状态。</p>
@@ -408,75 +408,71 @@ function AppearanceAccentControl({ appearance }: { appearance: AppearanceApi }):
           </button>
         ))}
       </div>
-    </SettingsSection>
+    </div>
   );
 }
 
 function AppearanceFontControl({ appearance }: { appearance: AppearanceApi }): React.JSX.Element {
   return (
-    <SettingsSection className="grid gap-2">
+    <div className="settings-control-row">
       <div className="min-w-0">
         <p className="text-sm font-medium">字体</p>
         <p className="mt-1 text-xs text-muted-foreground">调整界面文字的整体气质。</p>
       </div>
       <RadioGroup
-        className="settings-option-list grid gap-0"
+        className="settings-compact-options flex flex-wrap gap-1.5"
         onValueChange={(value) => appearance.setFont(value as FontFamily)}
         value={appearance.font}
       >
         {fontOptions.map((option) => (
           <label
             className={cn(
-              "settings-choice flex cursor-pointer items-start gap-2 px-2.5 py-2 transition-colors",
+              "settings-choice flex cursor-pointer items-center gap-2 px-2.5 py-1.5 transition-colors",
               appearance.font === option.value
                 ? "settings-choice-selected bg-primary/10 text-foreground"
                 : "bg-background text-muted-foreground hover:bg-muted/60 hover:text-foreground",
             )}
             key={option.value}
+            title={option.description}
           >
-            <RadioGroupItem className="mt-0.5" value={option.value} />
-            <span className="min-w-0">
-              <span className="block text-sm font-medium">{option.label}</span>
-              <span className="mt-1 block text-xs leading-relaxed">{option.description}</span>
-            </span>
+            <RadioGroupItem aria-description={option.description} value={option.value} />
+            <span className="text-sm font-medium">{option.label}</span>
           </label>
         ))}
       </RadioGroup>
-    </SettingsSection>
+    </div>
   );
 }
 
 function AppearanceScaleControl({ appearance }: { appearance: AppearanceApi }): React.JSX.Element {
   return (
-    <SettingsSection className="grid gap-2">
+    <div className="settings-control-row">
       <div className="min-w-0">
         <p className="text-sm font-medium">界面密度</p>
         <p className="mt-1 text-xs text-muted-foreground">控制字号和控件间距。</p>
       </div>
       <RadioGroup
-        className="settings-option-list grid gap-0"
+        className="settings-compact-options flex flex-wrap gap-1.5"
         onValueChange={(value) => appearance.setScale(value as InterfaceScale)}
         value={appearance.scale}
       >
         {scaleOptions.map((option) => (
           <label
             className={cn(
-              "settings-choice flex cursor-pointer items-start gap-2 px-2.5 py-2 transition-colors",
+              "settings-choice flex cursor-pointer items-center gap-2 px-2.5 py-1.5 transition-colors",
               appearance.scale === option.value
                 ? "settings-choice-selected bg-primary/10 text-foreground"
                 : "bg-background text-muted-foreground hover:bg-muted/60 hover:text-foreground",
             )}
             key={option.value}
+            title={option.description}
           >
-            <RadioGroupItem className="mt-0.5" value={option.value} />
-            <span className="min-w-0">
-              <span className="block text-sm font-medium">{option.label}</span>
-              <span className="mt-1 block text-xs leading-relaxed">{option.description}</span>
-            </span>
+            <RadioGroupItem aria-description={option.description} value={option.value} />
+            <span className="text-sm font-medium">{option.label}</span>
           </label>
         ))}
       </RadioGroup>
-    </SettingsSection>
+    </div>
   );
 }
 
@@ -486,31 +482,29 @@ function AppearanceRadiusControl({ appearance }: { appearance: AppearanceApi }):
     : WINDOW_CORNER_RADIUS_MIN;
 
   return (
-    <SettingsSection asChild>
-    <label className="grid gap-2">
-      <span className="flex items-center justify-between gap-3">
-        <span className="min-w-0">
-          <span className="block text-sm font-medium">窗口圆角</span>
-          <span className="mt-1 block text-xs text-muted-foreground">影响主窗口和浮窗边角。</span>
-        </span>
-        <Badge className="shrink-0" variant="secondary">
-          {appearance.windowCornerRadius}px
-        </Badge>
+    <label className="settings-control-row">
+      <span>
+        <span className="block text-sm font-medium">窗口圆角</span>
+        <span className="block text-xs text-muted-foreground">影响主窗口和浮窗边角。</span>
       </span>
-      <input
-        className="w-full accent-primary"
-        max={WINDOW_CORNER_RADIUS_MAX}
-        min={windowCornerRadiusMin}
-        onChange={(event) => appearance.setWindowCornerRadius(Number(event.target.value))}
-        type="range"
-        value={appearance.windowCornerRadius}
-      />
-      <span className="flex justify-between font-mono text-[10px] text-muted-foreground">
-        <span>{windowCornerRadiusMin}px</span>
-        <span>{WINDOW_CORNER_RADIUS_MAX}px</span>
+      <span className="grid gap-1">
+        <span className="flex items-center gap-3">
+          <input
+            className="min-w-0 flex-1 accent-primary"
+            max={WINDOW_CORNER_RADIUS_MAX}
+            min={windowCornerRadiusMin}
+            onChange={(event) => appearance.setWindowCornerRadius(Number(event.target.value))}
+            type="range"
+            value={appearance.windowCornerRadius}
+          />
+          <Badge variant="secondary">{appearance.windowCornerRadius}px</Badge>
+        </span>
+        <span className="flex justify-between font-mono text-[10px] text-muted-foreground">
+          <span>{windowCornerRadiusMin}px</span>
+          <span>{WINDOW_CORNER_RADIUS_MAX}px</span>
+        </span>
       </span>
     </label>
-    </SettingsSection>
   );
 }
 
@@ -540,12 +534,13 @@ function ServiceDetail({
   );
 
   return (
-    <div className="min-w-0 border-t border-border pt-3">
+    <div className="min-w-0">
+      <SettingsDivider className="mb-3" />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <Badge dot variant={statusVariant[service.status]}>
-              {statusText[service.status]}
+              {service.maibotHost ? "宿主 · " : ""}{statusText[service.status]}
             </Badge>
           </div>
           <p className="mt-2 break-all font-mono text-[11px] leading-relaxed text-muted-foreground" title={service.url}>
@@ -573,8 +568,13 @@ function ServiceDetail({
           {service.command.join(" ")}
         </code>
       ) : null}
-      {commandConfig ? (
-        <div className="mt-3 grid min-w-0 grid-cols-1 gap-2 border-t border-border pt-3">
+      {commandConfig && service.maibotHost ? (
+        <code className="mt-3 block break-all rounded-md bg-muted px-2 py-1.5 font-mono text-[11px] text-foreground/75">
+          {commandConfig.defaultCommandLine}
+        </code>
+      ) : commandConfig ? (
+        <div className="mt-3 grid min-w-0 grid-cols-1 gap-2">
+          <SettingsDivider />
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="text-xs font-medium text-foreground">启动命令</p>
@@ -647,7 +647,7 @@ function ServiceDetail({
 function LogLine({ entry }: { entry: LogEntry }): React.JSX.Element {
   const message = settingsLogMessage(entry.message);
   return (
-    <div className="grid min-w-0 grid-cols-[74px_minmax(0,1fr)] gap-x-3 gap-y-1 border-b border-border px-3 py-2 font-mono text-[11px] last:border-b-0 sm:grid-cols-[74px_max-content_minmax(0,1fr)]">
+    <div className="settings-log-columns px-3 py-2 font-mono text-[11px]">
       <span className="whitespace-nowrap text-muted-foreground">{formatTime(entry.timestamp)}</span>
       <span
         className={
@@ -704,6 +704,10 @@ export function SettingsStatusPanel({
   };
   const [error, setError] = useState<string | null>(null);
   const [activeSettingsTab, setActiveSettingsTab] = useState("general");
+  const settingsScrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (settingsScrollRef.current) settingsScrollRef.current.scrollTop = 0;
+  }, [activeSettingsTab]);
   const [developerModeEnabled, setDeveloperModeEnabled] = useState(
     () => localStorage.getItem(DEVELOPER_MODE_STORAGE_KEY) === "true",
   );
@@ -1125,31 +1129,28 @@ export function SettingsStatusPanel({
 
   const environmentServicesPanel = (
     <>
-      <Button
-        aria-controls={environmentServicesContentId}
-        aria-expanded={environmentServicesExpanded}
-        className="!h-auto w-full justify-between gap-3 whitespace-normal rounded-lg border-border bg-muted/40 px-3 !py-4 text-left"
-        onClick={() => setEnvironmentServicesExpanded((expanded) => !expanded)}
-        type="button"
-        variant="outline"
-      >
-        <span className="flex min-w-0 items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
             <ClipboardCheck className="size-4" />
           </span>
-          <span className="min-w-0">
-            <span className="block text-sm font-medium">
-              {environmentServicesExpanded ? "收起环境检查" : "展开环境检查"}
-            </span>
-            <span className="mt-1 block text-xs text-muted-foreground">
-              {attentionChecks.length > 0 ? `${attentionChecks.length} 项待处理` : "环境检查正常"}
-            </span>
-          </span>
-        </span>
-        <ChevronDown
-          className={cn("size-4 shrink-0 transition-transform", environmentServicesExpanded && "rotate-180")}
-        />
-      </Button>
+          <p className="text-sm font-medium">环境检查</p>
+          <p className="text-xs text-muted-foreground">
+            {attentionChecks.length > 0 ? `${attentionChecks.length} 项待处理` : "环境检查正常"}
+          </p>
+        </div>
+        <Button
+          aria-controls={environmentServicesContentId}
+          aria-expanded={environmentServicesExpanded}
+          onClick={() => setEnvironmentServicesExpanded((expanded) => !expanded)}
+          size="sm"
+          type="button"
+          variant="outline"
+        >
+          {environmentServicesExpanded ? "收起环境检查" : "展开环境检查"}
+          <ChevronDown className={cn("transition-transform", environmentServicesExpanded && "rotate-180")} />
+        </Button>
+      </div>
 
       {environmentServicesExpanded ? (
         <div className="space-y-4" id={environmentServicesContentId}>
@@ -1198,60 +1199,52 @@ export function SettingsStatusPanel({
 
   return (
     <>
-    <section
-      className={cn(
-        "h-full px-6 py-3",
-        activeSettingsTab === "logs" ? "flex min-h-0 flex-col overflow-hidden" : "overflow-auto",
-        usesRetroStructure(appearance.mode) ? "bg-transparent" : "bg-background",
-      )}
-    >
-      <div className={cn("mx-auto w-full max-w-[1180px]", activeSettingsTab === "logs" && "flex min-h-0 flex-1 flex-col")}>
-        <Card className={cn("border-0 bg-transparent", activeSettingsTab === "logs" && "flex min-h-0 flex-1 flex-col")}>
-          <CardContent className={cn("p-0", activeSettingsTab === "logs" ? "flex min-h-0 flex-1 flex-col gap-4" : "space-y-4")}>
-            {error ? (
-              <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs leading-relaxed text-destructive">
-                {error}
-              </div>
-            ) : null}
+    <section className={cn("h-full min-h-0", usesRetroStructure(appearance.mode) ? "bg-transparent" : "bg-background")}>
+      <Tabs className="settings-layout mx-auto h-full w-full max-w-[1376px]" onValueChange={setActiveSettingsTab} orientation="vertical" value={activeSettingsTab}>
+        <TabsList aria-label="设置页面" className="settings-sidebar">
+          <TabsTrigger title="通用" value="general">
+            <Settings />
+            <span>通用</span>
+          </TabsTrigger>
+          <TabsTrigger title="外观" value="appearance">
+            <Palette />
+            <span>外观</span>
+          </TabsTrigger>
+          <TabsTrigger title="实例管理" value="paths">
+            <ShieldCheck />
+            <span>实例管理</span>
+          </TabsTrigger>
+          {developerModeEnabled ? (
+            <TabsTrigger title="调试" value="debug">
+              <Wrench />
+              <span>调试</span>
+            </TabsTrigger>
+          ) : null}
+          <TabsTrigger title="运行日志" value="logs">
+            <HardDrive />
+            <span>运行日志</span>
+          </TabsTrigger>
+        </TabsList>
+        <div className={cn("settings-pane min-h-0 min-w-0 overflow-auto", activeSettingsTab === "logs" && "flex flex-col gap-3")} ref={settingsScrollRef}>
+          {error ? (
+            <div className="mb-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs leading-relaxed text-destructive" role="alert">
+              {error}
+            </div>
+          ) : null}
 
-            <Tabs
-              className={activeSettingsTab === "logs" ? "flex min-h-0 flex-1 flex-col gap-3" : "space-y-3"}
-              onValueChange={setActiveSettingsTab}
-              value={activeSettingsTab}
-            >
-              <TabsList className="settings-negative-tabs flex h-auto shrink-0 flex-wrap">
-                <TabsTrigger className="gap-1.5 px-3 text-[11px]" value="general">
-                  <Settings className="size-3" />
-                  通用
-                </TabsTrigger>
-                <TabsTrigger className="gap-1.5 px-3 text-[11px]" value="appearance">
-                  <Palette className="size-3" />
-                  外观
-                </TabsTrigger>
-                <TabsTrigger className="gap-1.5 px-3 text-[11px]" value="paths">
-                  <ShieldCheck className="size-3" />
-                  实例管理
-                </TabsTrigger>
-                {developerModeEnabled ? (
-                  <TabsTrigger className="gap-1.5 px-3 text-[11px]" value="debug">
-                    <Wrench className="size-3" />
-                    调试
-                  </TabsTrigger>
-                ) : null}
-                <TabsTrigger className="gap-1.5 px-3 text-[11px]" value="logs">
-                  <HardDrive className="size-3" />
-                  运行日志
-                </TabsTrigger>
-              </TabsList>
-
-              <TabsContent className="settings-content" value="general">
-                <SettingsSection className="flex flex-wrap items-end gap-3">
-                  <label className="grid gap-1.5 text-sm font-medium" htmlFor={maiBotPortInputId}>
-                    MaiBot WebUI 端口
-                    <Input id={maiBotPortInputId} className="w-28" inputMode="numeric" monospace
-                      disabled={busy !== null || maiBotPortBusy || !snapshot.moduleVersions.maibotLocal}
-                      value={maiBotPortDraft} onChange={(event) => setMaiBotPortDraft(event.target.value)} />
-                  </label>
+          <TabsContent className="settings-content" value="general">
+            <h2 className="settings-page-title">通用</h2>
+            <SettingsSection className="grid gap-3">
+              <h3 className="text-base font-semibold">启动与窗口</h3>
+              <SettingsDivider />
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="text-sm font-medium" htmlFor={maiBotPortInputId}>
+                  MaiBot WebUI 端口
+                </label>
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                  <Input id={maiBotPortInputId} className="w-28" inputMode="numeric" monospace
+                    disabled={busy !== null || maiBotPortBusy || !snapshot.moduleVersions.maibotLocal}
+                    value={maiBotPortDraft} onChange={(event) => setMaiBotPortDraft(event.target.value)} />
                   <Button
                     size="sm"
                     disabled={busy !== null || maiBotPortBusy || !snapshot.moduleVersions.maibotLocal || !maiBotPortValid || maiBotPort === maibotService?.port}
@@ -1260,580 +1253,582 @@ export function SettingsStatusPanel({
                     {busy === "maibot-port" ? <Loader2 className="animate-spin" /> : <Save />}
                     保存端口
                   </Button>
-                  {maiBotPortBusy ? <p className="text-xs text-muted-foreground">停止 MaiBot 后可修改端口。</p> : null}
-                </SettingsSection>
-                <details className="mb-4 rounded-md border border-border p-3">
-                  <summary className="cursor-pointer text-sm font-medium">使用须知与隐私说明</summary>
-                  <div className="mt-3 max-h-96 space-y-6 overflow-auto">
+                </div>
+                {maiBotPortBusy ? <p className="text-xs text-muted-foreground">
+                  {maibotService?.maibotHost ? "在服务菜单中关闭宿主与 WebUI 后可修改端口。" : "停止 MaiBot 后可修改端口。"}
+                </p> : null}
+              </div>
+              <SettingsDivider />
+              <label className="flex items-center justify-between gap-3">
+                <span className="min-w-0">
+                  <span className="block text-sm">登录后自动启动一键包</span>
+                  <span className="block text-xs text-muted-foreground">{serviceStartupSettings.openAtLogin === undefined
+                    ? "仅支持 Windows 和 macOS 正式安装版。"
+                    : "登录系统后打开一键包。"}</span>
+                </span>
+                <Switch aria-label="登录后自动启动一键包" checked={serviceStartupSettings.openAtLogin === true}
+                  disabled={busy !== null || serviceStartupSettings.openAtLogin === undefined}
+                  onCheckedChange={(checked) => void saveServiceStartupSettings({ ...serviceStartupSettings, openAtLogin: checked })} />
+              </label>
+              {maibotService?.maibotHost ? (
+                <p className="text-sm text-muted-foreground">启动器打开后自动启动宿主和 WebUI，麦麦实例可在就绪后手动启动。</p>
+              ) : (
+                <label className="flex items-center justify-between gap-3">
+                  <span className="min-w-0">
+                    <span className="block text-sm">一键包启动后自动启动服务</span>
+                    <span className="block text-xs text-muted-foreground">下次打开生效，准备就绪后启动 MaiBot 和已配置的 QQ 协议端。</span>
+                  </span>
+                  <Switch aria-label="一键包启动后自动启动服务" checked={serviceStartupSettings.autoStartServices === true}
+                    disabled={busy !== null}
+                    onCheckedChange={(checked) => void saveServiceStartupSettings({ ...serviceStartupSettings, autoStartServices: checked })} />
+                </label>
+              )}
+              <SettingsDivider />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+                    <Settings className="size-4" />
+                  </span>
+                  <p className="min-w-0 text-sm font-medium">窗口关闭</p>
+                </div>
+
+                <SelectMenu
+                  aria-label="窗口关闭行为"
+                  className="w-full sm:w-40"
+                  options={closePreferenceOptions}
+                  value={closePreference}
+                  onValueChange={saveClosePreference}
+                />
+              </div>
+              <SettingsDivider />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+                    <TerminalSquare className="size-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">终端设置</p>
+                    <p className="text-xs text-muted-foreground">
+                      {terminalSettings.useEmbeddedTerminal
+                        ? `服务在应用内终端页运行，字号 ${terminalSettings.fontSize}px。`
+                        : `服务在外部 Windows 终端窗口运行，内嵌字号 ${terminalSettings.fontSize}px。`}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+                  <label className="flex h-10 shrink-0 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm">
+                    <Checkbox
+                      checked={terminalSettings.useEmbeddedTerminal}
+                      disabled={busy !== null}
+                      onCheckedChange={(checked) =>
+                        void saveTerminalSettings({ ...terminalSettings, useEmbeddedTerminal: checked === true })
+                      }
+                    />
+                    使用内嵌终端
+                  </label>
+                  <label className="flex h-10 shrink-0 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm">
+                    <span className="text-muted-foreground">字号</span>
+                    <Input
+                      className="h-8 w-20 font-mono text-sm"
+                      inputMode="numeric"
+                      max={22}
+                      min={10}
+                      onChange={(event) =>
+                        void saveTerminalSettings({
+                          ...terminalSettings,
+                          fontSize: Number(event.target.value),
+                        })
+                      }
+                      type="number"
+                      value={terminalSettings.fontSize}
+                    />
+                    px
+                  </label>
+                </div>
+              </div>
+            </SettingsSection>
+
+            <SettingsSection className="grid gap-3">
+              <h3 className="text-base font-semibold">环境与包源</h3>
+              <SettingsDivider />
+              {environmentServicesPanel}
+              <SettingsDivider />
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+                    <Network className="size-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">网络代理</p>
+                  </div>
+                </div>
+                <label className="flex shrink-0 items-center gap-2 text-sm">
+                  <Switch
+                    aria-label="启用本机代理"
+                    checked={networkProxyDraft.enabled}
+                    disabled={busy !== null}
+                    onCheckedChange={(checked) =>
+                      setNetworkProxyDraft((current) => ({ ...current, enabled: checked }))
+                    }
+                   />
+                  启用本机代理
+                </label>
+                <label className="flex shrink-0 items-center gap-2 text-xs font-medium text-muted-foreground">
+                  端口
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs text-muted-foreground">127.0.0.1:</span>
+                    <Input
+                      className="h-8 w-24 font-mono text-sm"
+                      disabled={busy !== null}
+                      inputMode="numeric"
+                      max={65535}
+                      min={1}
+                      onChange={(event) =>
+                        setNetworkProxyDraft((current) => ({
+                          ...current,
+                          port: Number(event.target.value),
+                        }))
+                      }
+                      type="number"
+                      value={networkProxyDraft.port}
+                    />
+                  </div>
+                </label>
+                <Button
+                  className="ml-auto shrink-0"
+                  disabled={
+                    busy !== null ||
+                    !networkProxyDirty ||
+                    !Number.isInteger(networkProxyDraft.port) ||
+                    networkProxyDraft.port < 1 ||
+                    networkProxyDraft.port > 65535
+                  }
+                  onClick={() => void saveNetworkProxySettings()}
+                  size="sm"
+                >
+                  {busy === "network-proxy" ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+                  保存代理设置
+                </Button>
+              </div>
+              <SettingsDivider />
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+                    <Network className="size-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">Python 包源</p>
+                    <p className="text-xs text-muted-foreground">
+                      用于 MaiBot、Dashboard 和依赖的版本查询及安装；拖动调整顺序，失败时依次重试。
+                    </p>
+                  </div>
+                </div>
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <Badge variant={sourceSettingsDirty ? "warning" : "outline"}>
+                    {sourceSettingsDirty ? "未保存" : "已同步"}
+                  </Badge>
+                  <Button
+                    aria-label="新增源"
+                    disabled={busy !== null || !sourceSettingsDraft}
+                    onClick={() => sourceSettingsDraft && updateSourceGroup("python", [...sourceSettingsDraft.python, createSourceEntry("python")])}
+                    size="sm"
+                    variant="outline"
+                  >
+                    <Plus className="add-action-icon" />
+                    新增源
+                  </Button>
+                  <Button disabled={busy !== null || !sourceSettingsDirty} onClick={resetSourceSettingsDraft} size="sm" variant="ghost">
+                    <RotateCcw className="size-4" />
+                    撤销
+                  </Button>
+                  <Button disabled={busy !== null || !sourceSettingsDraft} onClick={() => void restoreDefaultSourceSettings()} size="sm" variant="outline">
+                    {busy === "source-settings" ? <Loader2 className="size-4 animate-spin" /> : <RotateCcw className="size-4" />}
+                    恢复默认
+                  </Button>
+                  <Button disabled={busy !== null || !sourceSettingsDirty} onClick={() => void saveSourceSettings()} size="sm">
+                    {busy === "source-settings" ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+                    保存源列表
+                  </Button>
+                </div>
+              </div>
+
+              {sourceSettingsDraft ? (
+                <SourceGroupEditor
+                  disabled={busy !== null}
+                  entries={sourceSettingsDraft.python}
+                  group="python"
+                  onChange={(entries) => updateSourceGroup("python", entries)}
+                />
+              ) : (
+                <div className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
+                  <Loader2 className="size-3.5 animate-spin" />
+                  正在读取源列表
+                </div>
+              )}
+            </SettingsSection>
+
+            <SettingsSection className="grid gap-3" data-tone="danger">
+              <h3 className="text-base font-semibold">重置数据</h3>
+              <SettingsDivider />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="min-w-0 text-xs text-muted-foreground">
+                  {snapshot.paths.instanceRegistryRoot ? "重置仅作用于当前实例。组件目录和实例登记保持不变；如需从列表移除实例，请前往实例管理。" : "可重置启动器设置、MaiBot 数据或所有数据。重置所有数据会删除运行时资源目录，数据删除不可恢复。"}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button disabled={busy !== null || resourceMoveBlocked} onClick={() => setConfirmLauncherSettingsResetOpen(true)} size="sm" variant="outline">
+                    <RotateCcw className="size-4" />
+                    重置启动器设置
+                  </Button>
+                  <Button disabled={busy !== null || maibotDataBlocked} onClick={() => setConfirmMaiBotDataResetFirstOpen(true)} size="sm" variant="destructive">
+                    <Trash2 className="size-4" />
+                    重置 MaiBot 数据
+                  </Button>
+                  {!snapshot.paths.instanceRegistryRoot && <Button disabled={busy !== null || resourceMoveBlocked} onClick={() => setConfirmLauncherFullResetOpen(true)} size="sm" variant="destructive">
+                    <Trash2 className="size-4" />
+                    重置所有数据
+                  </Button>}
+                </div>
+              </div>
+              {lastMaiBotDataReset ? (
+                <div className="rounded-md border border-warning/40 bg-warning/15 p-3 text-[12px] text-foreground">
+                  <div className="flex items-center gap-1.5 font-medium">
+                    <AlertTriangle className="size-3.5" />
+                    最近一次重置
+                  </div>
+                  <dl className="mt-1.5 grid gap-0.5 text-muted-foreground">
+                    <div className="flex gap-2">
+                      <dt className="shrink-0">目录：</dt>
+                      <dd className="break-all">{lastMaiBotDataReset.dataDir}</dd>
+                    </div>
+                    <div className="flex gap-2">
+                      <dt className="shrink-0">移除项数：</dt>
+                      <dd>{lastMaiBotDataReset.removedEntries.length}</dd>
+                    </div>
+                    <div className="flex gap-2">
+                      <dt className="shrink-0">时间：</dt>
+                      <dd>{formatTime(lastMaiBotDataReset.clearedAt)}</dd>
+                    </div>
+                  </dl>
+                </div>
+              ) : null}
+            </SettingsSection>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Dialog>
+                <DialogTrigger asChild>
+                  <Button size="sm" variant="outline">
+                    <ShieldCheck />
+                    使用须知与隐私说明
+                  </Button>
+                </DialogTrigger>
+                <DialogContent size="lg" aria-describedby={undefined}>
+                  <DialogHeader title="使用须知与隐私说明" />
+                  <DialogBody className="space-y-6">
                     {snapshot.startupAgreement.documents.map((document) => (
                       <section key={document.id}>
                         <h3 className="mb-2 text-sm font-medium">{document.title}</h3>
                         {document.exists ? <MarkdownRenderer content={document.content} /> : <p className="text-xs text-muted-foreground">{document.error}</p>}
                       </section>
                     ))}
-                  </div>
-                </details>
-                <div className="settings-pair-grid">
-                <SettingsSection className="grid gap-4">
-                  <p className="text-sm font-medium">启动设置</p>
-                  <label className="flex items-center justify-between gap-3">
-                    <span className="min-w-0">
-                      <span className="block text-sm">登录后自动启动一键包</span>
-                      <span className="block text-xs text-muted-foreground">{serviceStartupSettings.openAtLogin === undefined
-                        ? "仅支持 Windows 和 macOS 正式安装版。"
-                        : "登录系统后打开一键包。"}</span>
-                    </span>
-                    <Checkbox aria-label="登录后自动启动一键包" checked={serviceStartupSettings.openAtLogin === true}
-                      disabled={busy !== null || serviceStartupSettings.openAtLogin === undefined}
-                      onCheckedChange={(checked) => void saveServiceStartupSettings({ ...serviceStartupSettings, openAtLogin: checked === true })} />
-                  </label>
-                  <label className="flex items-center justify-between gap-3">
-                    <span className="min-w-0">
-                      <span className="block text-sm">一键包启动后自动启动服务</span>
-                      <span className="block text-xs text-muted-foreground">下次打开生效，准备就绪后启动 MaiBot 和已配置的 QQ 协议端。</span>
-                    </span>
-                    <Checkbox aria-label="一键包启动后自动启动服务" checked={serviceStartupSettings.autoStartServices === true}
-                      disabled={busy !== null}
-                      onCheckedChange={(checked) => void saveServiceStartupSettings({ ...serviceStartupSettings, autoStartServices: checked === true })} />
-                  </label>
-                </SettingsSection>
-                <SettingsSection className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
-                      <Settings className="size-4" />
-                    </span>
-                    <p className="min-w-0 text-sm font-medium">窗口关闭</p>
-                  </div>
+                  </DialogBody>
+                </DialogContent>
+              </Dialog>
+              <Button
+                aria-label="开发者模式"
+                aria-pressed={developerModeEnabled}
+                onClick={() => updateDeveloperMode(!developerModeEnabled)}
+                size="sm"
+                title="启用后显示调试页，用于本地开发和更新链路排查。"
+                variant={developerModeEnabled ? "default" : "outline"}
+              >
+                <Wrench />
+                开发者模式
+              </Button>
+            </div>
+          </TabsContent>
 
-                  <SegmentedControl
-                    aria-label="窗口关闭行为"
-                    className="w-full sm:w-auto"
-                    value={closePreference}
-                    onValueChange={saveClosePreference}
-                    options={closePreferenceOptions}
-                  />
-                </SettingsSection>
-
-                <SettingsSection className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
-                      <TerminalSquare className="size-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium">终端设置</p>
-                      <p className="text-xs text-muted-foreground">
-                        {terminalSettings.useEmbeddedTerminal
-                          ? `服务在应用内终端页运行，字号 ${terminalSettings.fontSize}px。`
-                          : `服务在外部 Windows 终端窗口运行，内嵌字号 ${terminalSettings.fontSize}px。`}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
-                    <label className="flex h-10 shrink-0 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm">
-                      <Checkbox
-                        checked={terminalSettings.useEmbeddedTerminal}
-                        disabled={busy !== null}
-                        onCheckedChange={(checked) =>
-                          void saveTerminalSettings({ ...terminalSettings, useEmbeddedTerminal: checked === true })
-                        }
-                      />
-                      使用内嵌终端
-                    </label>
-                    <label className="flex h-10 shrink-0 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm">
-                      <span className="text-muted-foreground">字号</span>
-                      <Input
-                        className="h-8 w-20 font-mono text-sm"
-                        inputMode="numeric"
-                        max={22}
-                        min={10}
-                        onChange={(event) =>
-                          void saveTerminalSettings({
-                            ...terminalSettings,
-                            fontSize: Number(event.target.value),
-                          })
-                        }
-                        type="number"
-                        value={terminalSettings.fontSize}
-                      />
-                      px
-                    </label>
-                  </div>
-                </SettingsSection>
+          <TabsContent className="settings-content" value="appearance">
+            <h2 className="settings-page-title">外观</h2>
+            <SettingsSection className="settings-appearance-grid">
+              <div className="settings-appearance-group grid content-start gap-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+                    <ImageIcon className="size-4" />
+                  </span>
+                  <p className="min-w-0 text-sm font-medium">应用图标</p>
                 </div>
 
-                <SettingsSection className="grid gap-3" data-tone="danger">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-destructive/10 text-destructive">
-                        <Trash2 className="size-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium">重置数据</p>
-                        <p className="text-xs text-muted-foreground">
-                          {snapshot.paths.instanceRegistryRoot ? "重置仅作用于当前实例。组件目录和实例登记保持不变；如需从列表移除实例，请前往实例管理。" : "可重置启动器设置、MaiBot 数据或所有数据。重置所有数据会删除运行时资源目录，数据删除不可恢复。"}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button disabled={busy !== null || resourceMoveBlocked} onClick={() => setConfirmLauncherSettingsResetOpen(true)} size="sm" variant="outline">
-                        <RotateCcw className="size-4" />
-                        重置启动器设置
-                      </Button>
-                      <Button disabled={busy !== null || maibotDataBlocked} onClick={() => setConfirmMaiBotDataResetFirstOpen(true)} size="sm" variant="destructive">
-                        <Trash2 className="size-4" />
-                        重置 MaiBot 数据
-                      </Button>
-                      {!snapshot.paths.instanceRegistryRoot && <Button disabled={busy !== null || resourceMoveBlocked} onClick={() => setConfirmLauncherFullResetOpen(true)} size="sm" variant="destructive">
-                        <Trash2 className="size-4" />
-                        重置所有数据
-                      </Button>}
-                    </div>
-                  </div>
-                  {lastMaiBotDataReset ? (
-                    <div className="rounded-md border border-warning/40 bg-warning/15 p-3 text-[12px] text-foreground">
-                      <div className="flex items-center gap-1.5 font-medium">
-                        <AlertTriangle className="size-3.5" />
-                        最近一次重置
-                      </div>
-                      <dl className="mt-1.5 grid gap-0.5 text-muted-foreground">
-                        <div className="flex gap-2">
-                          <dt className="shrink-0">目录：</dt>
-                          <dd className="break-all">{lastMaiBotDataReset.dataDir}</dd>
-                        </div>
-                        <div className="flex gap-2">
-                          <dt className="shrink-0">移除项数：</dt>
-                          <dd>{lastMaiBotDataReset.removedEntries.length}</dd>
-                        </div>
-                        <div className="flex gap-2">
-                          <dt className="shrink-0">时间：</dt>
-                          <dd>{formatTime(lastMaiBotDataReset.clearedAt)}</dd>
-                        </div>
-                      </dl>
-                    </div>
-                  ) : null}
-                </SettingsSection>
+                <RadioGroup
+                  aria-label="应用图标"
+                  className="settings-icon-options flex flex-wrap gap-1.5"
+                  disabled={busy !== null}
+                  onValueChange={(value) => {
+                    if (busy === null) {
+                      void selectAppIcon(value as AppIconId);
+                    }
+                  }}
+                  value={appIconSettings.selectedIconId}
+                >
+                  {appIconSettings.options.map((option) => (
+                    <label
+                      className={cn(
+                        "settings-icon-option relative grid cursor-pointer place-items-center border px-1.5 py-1.5 transition-colors",
+                        appIconSettings.selectedIconId === option.id
+                          ? "border-primary bg-primary/15 text-foreground"
+                          : "border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                        busy !== null && "cursor-not-allowed opacity-70",
+                      )}
+                      key={option.id}
+                    >
+                      {option.previewUrl ? (
+                        <img alt="" className="size-8 shrink-0 rounded-md object-cover" draggable={false} src={option.previewUrl} />
+                      ) : (
+                        <span className="grid size-8 shrink-0 place-items-center">
+                          <ImageIcon className="size-5 text-muted-foreground" />
+                        </span>
+                      )}
+                      <RadioGroupItem
+                        aria-label={option.label}
+                        className="absolute -right-0.5 -bottom-0.5 opacity-0 focus-visible:opacity-100 data-[state=checked]:opacity-100"
+                        disabled={busy !== null}
+                        value={option.id}
+                      />
+                    </label>
+                  ))}
+                </RadioGroup>
+              </div>
 
-                {environmentServicesPanel}
-
-                <SettingsSection className="flex flex-wrap items-center justify-between gap-3">
+              <div className="settings-appearance-group grid content-start gap-3">
+                <div className="grid gap-2">
                   <div className="flex min-w-0 items-center gap-2">
                     <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
-                      <Wrench className="size-4" />
+                      <Palette className="size-4" />
                     </span>
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium">开发者模式</p>
-                      <p className="text-xs text-muted-foreground">
-                        启用后显示调试页，用于本地开发和更新链路排查。
-                      </p>
-                    </div>
+                    <p className="min-w-0 text-sm font-medium">外观风格</p>
                   </div>
-                  <Switch
-                      aria-label="启用开发者模式"
-                      checked={developerModeEnabled}
-                      onCheckedChange={updateDeveloperMode}
-                   />
-                </SettingsSection>
+                  <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm">
+                    跟随 MaiBot
+                    <Switch
+                      checked={appearance.followMaiBot}
+                      onCheckedChange={appearance.setFollowMaiBot}
+                     />
+                  </label>
+                </div>
 
-
-                <SettingsSection className="flex items-center gap-3 overflow-x-auto">
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
-                        <Network className="size-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium">网络代理</p>
-                      </div>
-                    </div>
-                    <Badge className="shrink-0" variant={networkProxyDraft.enabled ? "success" : "outline"}>
-                      {networkProxyDraft.enabled ? "已启用" : "未启用"}
-                    </Badge>
-                    <label className="flex shrink-0 items-center gap-2 text-sm">
-                      <Switch
-                        aria-label="启用本机代理"
-                        checked={networkProxyDraft.enabled}
-                        disabled={busy !== null}
-                        onCheckedChange={(checked) =>
-                          setNetworkProxyDraft((current) => ({ ...current, enabled: checked }))
-                        }
-                       />
-                      启用本机代理
-                    </label>
-                    <label className="flex shrink-0 items-center gap-2 text-xs font-medium text-muted-foreground">
-                      端口
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs text-muted-foreground">127.0.0.1:</span>
-                        <Input
-                          className="h-8 w-24 font-mono text-sm"
-                          disabled={busy !== null}
-                          inputMode="numeric"
-                          max={65535}
-                          min={1}
-                          onChange={(event) =>
-                            setNetworkProxyDraft((current) => ({
-                              ...current,
-                              port: Number(event.target.value),
-                            }))
-                          }
-                          type="number"
-                          value={networkProxyDraft.port}
-                        />
-                      </div>
-                    </label>
-                    <Button
-                      className="ml-auto shrink-0"
-                      disabled={
-                        busy !== null ||
-                        !networkProxyDirty ||
-                        !Number.isInteger(networkProxyDraft.port) ||
-                        networkProxyDraft.port < 1 ||
-                        networkProxyDraft.port > 65535
-                      }
-                      onClick={() => void saveNetworkProxySettings()}
-                      size="sm"
-                    >
-                      {busy === "network-proxy" ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-                      保存代理设置
-                    </Button>
-                </SettingsSection>
-
-                <SettingsSection className="grid gap-3">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
-                        <Network className="size-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium">Python 包源</p>
-                        <p className="text-xs text-muted-foreground">
-                          用于 MaiBot、Dashboard 和依赖的版本查询及安装；拖动调整顺序，失败时依次重试。
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 flex-wrap items-center gap-2">
-                      <Badge variant={sourceSettingsDirty ? "warning" : "outline"}>
-                        {sourceSettingsDirty ? "未保存" : "已同步"}
-                      </Badge>
-                      <Button
-                        aria-label="新增源"
-                        disabled={busy !== null || !sourceSettingsDraft}
-                        onClick={() => sourceSettingsDraft && updateSourceGroup("python", [...sourceSettingsDraft.python, createSourceEntry("python")])}
-                        size="sm"
-                        variant="outline"
-                      >
-                        <Plus className="add-action-icon" />
-                        新增源
-                      </Button>
-                      <Button disabled={busy !== null || !sourceSettingsDirty} onClick={resetSourceSettingsDraft} size="sm" variant="ghost">
-                        <RotateCcw className="size-4" />
-                        撤销
-                      </Button>
-                      <Button disabled={busy !== null || !sourceSettingsDraft} onClick={() => void restoreDefaultSourceSettings()} size="sm" variant="outline">
-                        {busy === "source-settings" ? <Loader2 className="size-4 animate-spin" /> : <RotateCcw className="size-4" />}
-                        恢复默认
-                      </Button>
-                      <Button disabled={busy !== null || !sourceSettingsDirty} onClick={() => void saveSourceSettings()} size="sm">
-                        {busy === "source-settings" ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-                        保存源列表
-                      </Button>
-                    </div>
-                  </div>
-
-                  {sourceSettingsDraft ? (
-                    <SourceGroupEditor
-                      disabled={busy !== null}
-                      entries={sourceSettingsDraft.python}
-                      group="python"
-                      onChange={(entries) => updateSourceGroup("python", entries)}
-                    />
-                  ) : (
-                    <div className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
-                      <Loader2 className="size-3.5 animate-spin" />
-                      正在读取源列表
-                    </div>
-                  )}
-                </SettingsSection>
-              </TabsContent>
-
-              <TabsContent className="settings-content" value="appearance">
-                <SettingsSection className="grid gap-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
-                        <ImageIcon className="size-4" />
-                      </span>
-                      <p className="min-w-0 text-sm font-medium">应用图标</p>
-                    </div>
-                    <Badge variant="secondary">
-                      {appIconSettings.options.find((option) => option.id === appIconSettings.selectedIconId)?.label ?? "默认"}
-                    </Badge>
-                  </div>
-
+                {!appearance.followMaiBot ? (
                   <RadioGroup
-                    className="settings-option-list settings-option-cols-3 grid gap-0 md:grid-cols-3"
-                    disabled={busy !== null}
-                    onValueChange={(value) => {
-                      if (busy === null) {
-                        void selectAppIcon(value as AppIconId);
-                      }
-                    }}
-                    value={appIconSettings.selectedIconId}
+                    className="settings-compact-options flex flex-wrap gap-1.5"
+                    onValueChange={(value) => appearance.setMode(value as AppearanceMode)}
+                    value={appearance.mode}
                   >
-                    {appIconSettings.options.map((option) => (
+                    {appearanceModeOptions.map((option) => (
                       <label
                         className={cn(
-                          "settings-choice flex min-w-0 cursor-pointer items-center gap-3 p-3 transition-colors",
-                          appIconSettings.selectedIconId === option.id
-                            ? "settings-choice-selected bg-primary/10 text-foreground"
-                            : "bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-                          busy !== null && "cursor-not-allowed opacity-70",
-                        )}
-                        key={option.id}
-                      >
-                        <span className="grid size-14 shrink-0 place-items-center rounded-md border border-border bg-background">
-                          {option.previewUrl ? (
-                            <img alt="" className="size-12 rounded-md object-cover" draggable={false} src={option.previewUrl} />
-                          ) : (
-                            <ImageIcon className="size-5 text-muted-foreground" />
-                          )}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-medium">{option.label}</span>
-                          <span className="mt-1 block text-xs leading-relaxed">{option.description}</span>
-                        </span>
-                        <RadioGroupItem disabled={busy !== null} value={option.id} />
-                      </label>
-                    ))}
-                  </RadioGroup>
-                </SettingsSection>
-
-
-
-                <div className="settings-pair-grid">
-                <SettingsSection className="grid gap-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
-                        <Palette className="size-4" />
-                      </span>
-                      <p className="min-w-0 text-sm font-medium">外观风格</p>
-                    </div>
-                    <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm">
-                      跟随 MaiBot
-                      <Switch
-                        checked={appearance.followMaiBot}
-                        onCheckedChange={appearance.setFollowMaiBot}
-                       />
-                    </label>
-                  </div>
-
-                  {!appearance.followMaiBot ? (
-                    <RadioGroup
-                      className="settings-option-list settings-option-cols-3 grid gap-0 md:grid-cols-3"
-                      onValueChange={(value) => appearance.setMode(value as AppearanceMode)}
-                      value={appearance.mode}
-                    >
-                      {appearanceModeOptions.map((option) => (
-                        <label
-                          className={cn(
-                            "settings-choice flex min-w-0 cursor-pointer items-start gap-2 p-3 transition-colors",
-                            appearance.mode === option.value
-                              ? "settings-choice-selected bg-primary/10 text-foreground"
-                              : "bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-                          )}
-                          key={option.value}
-                        >
-                          <RadioGroupItem className="mt-0.5" value={option.value} />
-                          <span className="min-w-0 text-sm font-medium">{option.label}</span>
-                        </label>
-                      ))}
-                    </RadioGroup>
-                  ) : null}
-                </SettingsSection>
-
-                <SettingsSection className="grid gap-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
-                        <Palette className="size-4" />
-                      </span>
-                      <p className="min-w-0 text-sm font-medium">配色</p>
-                    </div>
-                    <Badge variant="secondary">{theme.resolved === "dark" ? "深色" : "浅色"}</Badge>
-                  </div>
-
-                  <RadioGroup
-                    className="settings-option-list settings-option-cols-3 grid gap-0 md:grid-cols-3"
-                    onValueChange={(value) => theme.setPreference(value as ThemePreference)}
-                    value={theme.preference}
-                  >
-                    {themeOptions.map((option) => (
-                      <label
-                        className={cn(
-                          "settings-choice flex min-w-0 cursor-pointer items-start gap-2 p-3 transition-colors",
-                          theme.preference === option.value
+                          "settings-choice flex min-w-0 cursor-pointer items-center gap-1.5 px-2 py-1.5 transition-colors",
+                          appearance.mode === option.value
                             ? "settings-choice-selected bg-primary/10 text-foreground"
                             : "bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                         )}
                         key={option.value}
                       >
-                        <RadioGroupItem className="mt-0.5" value={option.value} />
+                        <RadioGroupItem value={option.value} />
                         <span className="min-w-0 text-sm font-medium">{option.label}</span>
                       </label>
                     ))}
                   </RadioGroup>
-                </SettingsSection>
+                ) : null}
+              </div>
+
+              <div className="settings-appearance-group grid content-start gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+                      <Palette className="size-4" />
+                    </span>
+                    <p className="min-w-0 text-sm font-medium">配色</p>
+                  </div>
                 </div>
 
-                {appearance.mode === "future-retro" ? (
-                  <SettingsSection className="grid gap-3">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
-                          <Palette className="size-4" />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-sm font-medium">未来复古配置</p>
-                          <p className="text-xs text-muted-foreground">控制纸张纹理、仪表盘边角和界面密度。</p>
-                        </div>
-                      </div>
-                      <label
-                        className={cn(
-                          "settings-choice flex shrink-0 cursor-pointer items-center gap-2 bg-card px-3 py-2 text-sm transition-colors",
-                          appearance.retroPaperTexture
-                            ? "settings-choice-selected bg-primary/10 text-foreground"
-                            : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-                        )}
-                      >
-                        <Checkbox
-                          checked={appearance.retroPaperTexture}
-                          onCheckedChange={(checked) => appearance.setRetroPaperTexture(checked === true)}
-                        />
-                        纸张颗粒
-                      </label>
-                    </div>
-                    <div className="grid gap-3 md:grid-cols-2">
-                      <AppearanceRadiusControl appearance={appearance} />
-                      <AppearanceScaleControl appearance={appearance} />
-                    </div>
-                  </SettingsSection>
-                ) : null}
-
-                {appearance.mode === "millennium" ? (
-                  <SettingsSection className="grid gap-3">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
-                        <Palette className="size-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium">千禧配置</p>
-                        <p className="text-xs text-muted-foreground">控制窗口边角和界面密度。</p>
-                      </div>
-                    </div>
-                    <div className="grid gap-3 md:grid-cols-2">
-                      <AppearanceRadiusControl appearance={appearance} />
-                      <AppearanceScaleControl appearance={appearance} />
-                    </div>
-                  </SettingsSection>
-                ) : null}
-
-                {appearance.mode === "modern" ? (
-                  <SettingsSection className="grid gap-3">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
-                        <Palette className="size-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium">现代配置</p>
-                        <p className="text-xs text-muted-foreground">控制主题色、字体、圆角和信息密度。</p>
-                      </div>
-                    </div>
-                    <AppearanceAccentControl appearance={appearance} />
-                    <div className="grid gap-3 md:grid-cols-2">
-                      <AppearanceFontControl appearance={appearance} />
-                      <AppearanceScaleControl appearance={appearance} />
-                    </div>
-                    <AppearanceRadiusControl appearance={appearance} />
-                  </SettingsSection>
-                ) : null}
-
-                <SettingsSection className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">外观设置</p>
-                    <p className="mt-1 text-xs text-muted-foreground">调整会立即生效，并自动保存在本机浏览器存储中。</p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Button onClick={appearance.reset} size="sm" variant="secondary">
-                      <RotateCcw className="size-4" />
-                      恢复默认外观
-                    </Button>
-                  </div>
-                </SettingsSection>
-              </TabsContent>
-
-              <TabsContent className="settings-content" value="paths">
-                <div className="settings-pair-grid">
-                  {(["maibot", "protocols"] as const).map((column) => (
-                    <div className="grid min-w-0 content-start gap-4" key={column}>
-                      {column === "maibot" ? (
-                        <InstanceManagerPanel blocked={resourceMoveBlocked || busy !== null || resourceWorkflow.busyKey !== null} />
-                      ) : (
-                        <div className="flex flex-wrap items-center gap-2 px-1 py-2">
-                          <Network className="size-5 text-primary" />
-                          <h3 className="text-base font-semibold">消息平台</h3>
-                          <Badge variant="outline">所有实例共用</Badge>
-                        </div>
+                <RadioGroup
+                  className="settings-compact-options flex flex-wrap gap-1.5"
+                  onValueChange={(value) => theme.setPreference(value as ThemePreference)}
+                  value={theme.preference}
+                >
+                  {themeOptions.map((option) => (
+                    <label
+                      className={cn(
+                        "settings-choice flex min-w-0 cursor-pointer items-center gap-1.5 px-2 py-1.5 transition-colors",
+                        theme.preference === option.value
+                          ? "settings-choice-selected bg-primary/10 text-foreground"
+                          : "bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                       )}
-                      {editableRuntimeResourcePathConfigs
-                        .filter((config) => column === "maibot" ? config.key === "maibot" : config.key !== "maibot")
-                        .map((config) => (
-                          <SettingsSection className="grid grid-cols-1 gap-3" key={config.key}>
-                            <ResourcePathEditor
-                              blocked={resourceMoveBlocked || busy !== null || resourceWorkflow.busyKey !== null}
-                              busy={resourceWorkflow.busyKey === config.key}
-                              config={config}
-                              onOpenPath={openPath}
-                              onBrowse={resourceWorkflow.browse}
-                              onPrepare={resourceWorkflow.prepare}
-                            />
-                            {services.filter((service) => service.id === "maibot"
-                              ? config.key === "maibot"
-                              : config.key === (initState.qqBackend ?? "napcat")).map((service) => (
-                              <ServiceDetail
-                                commandBusy={busy === `command:${service.id}`}
-                                commandConfig={serviceCommands.find((command) => command.serviceId === service.id)}
-                                key={service.id}
-                                onOpenPath={openPath}
-                                onResetCommand={resetCommandConfig}
-                                onSaveCommand={saveCommandConfig}
-                                service={service}
-                              />
-                            ))}
-                            {config.key === "maibot" ? (
-                              <details className="group/import border-t border-border pt-3">
-                                <summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-medium [&::-webkit-details-marker]:hidden"><Download className="size-4" />导入配置<ChevronDown className="ml-auto size-4 group-open/import:rotate-180" /></summary>
-                                <div className="pt-3"><MaiBotConfigImportPanel disabled={maibotDataBlocked || Boolean(snapshot.runtimeOperation) || busy !== null || resourceWorkflow.busyKey !== null} /></div>
-                              </details>
-                            ) : null}
-                          </SettingsSection>
-                        ))}
+                      key={option.value}
+                    >
+                      <RadioGroupItem value={option.value} />
+                      <span className="min-w-0 text-sm font-medium">{option.label}</span>
+                    </label>
+                  ))}
+                </RadioGroup>
+              </div>
+            </SettingsSection>
+
+            {appearance.mode === "future-retro" ? (
+              <SettingsSection className="grid gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+                      <Palette className="size-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium">未来复古配置</p>
+                      <p className="text-xs text-muted-foreground">控制纸张纹理、仪表盘边角和界面密度。</p>
+                    </div>
+                  </div>
+                  <label
+                    className={cn(
+                      "settings-choice flex shrink-0 cursor-pointer items-center gap-2 bg-card px-3 py-2 text-sm transition-colors",
+                      appearance.retroPaperTexture
+                        ? "settings-choice-selected bg-primary/10 text-foreground"
+                        : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                    )}
+                  >
+                    <Checkbox
+                      checked={appearance.retroPaperTexture}
+                      onCheckedChange={(checked) => appearance.setRetroPaperTexture(checked === true)}
+                    />
+                    纸张颗粒
+                  </label>
+                </div>
+                <SettingsDivider />
+                <AppearanceRadiusControl appearance={appearance} />
+                <SettingsDivider />
+                <AppearanceScaleControl appearance={appearance} />
+              </SettingsSection>
+            ) : null}
+
+            {appearance.mode === "millennium" ? (
+              <SettingsSection className="grid gap-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+                    <Palette className="size-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">千禧配置</p>
+                    <p className="text-xs text-muted-foreground">控制窗口边角和界面密度。</p>
+                  </div>
+                </div>
+                <SettingsDivider />
+                <AppearanceRadiusControl appearance={appearance} />
+                <SettingsDivider />
+                <AppearanceScaleControl appearance={appearance} />
+              </SettingsSection>
+            ) : null}
+
+            {appearance.mode === "modern" ? (
+              <SettingsSection className="grid gap-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+                    <Palette className="size-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">现代配置</p>
+                    <p className="text-xs text-muted-foreground">控制主题色、字体、圆角和信息密度。</p>
+                  </div>
+                </div>
+                <SettingsDivider />
+                <AppearanceAccentControl appearance={appearance} />
+                <SettingsDivider />
+                <AppearanceFontControl appearance={appearance} />
+                <SettingsDivider />
+                <AppearanceScaleControl appearance={appearance} />
+                <SettingsDivider />
+                <AppearanceRadiusControl appearance={appearance} />
+              </SettingsSection>
+            ) : null}
+
+            <div className="flex">
+              <Button onClick={appearance.reset} size="sm" variant="secondary">
+                <RotateCcw className="size-4" />
+                恢复默认外观
+              </Button>
+            </div>
+          </TabsContent>
+
+          <TabsContent className="settings-content" value="paths">
+            <h2 className="settings-page-title">实例管理</h2>
+            <InstanceManagerPanel blocked={resourceMoveBlocked || busy !== null || resourceWorkflow.busyKey !== null} />
+            {(["maibot", "protocols"] as const).map((column) => (
+              <SettingsSection className="grid gap-3" key={column}>
+                {column === "protocols" && (
+                  <>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Network className="size-5 text-primary" />
+                      <h3 className="text-base font-semibold">消息平台</h3>
+                      <Badge variant="outline">所有实例共用</Badge>
+                    </div>
+                    <SettingsDivider />
+                  </>
+                )}
+                {editableRuntimeResourcePathConfigs
+                  .filter((config) => column === "maibot" ? config.key === "maibot" : config.key !== "maibot")
+                  .map((config, index) => (
+                    <div className="grid min-w-0 gap-3" key={config.key}>
+                      {index > 0 && <SettingsDivider />}
+                      <ResourcePathEditor
+                        blocked={resourceMoveBlocked || busy !== null || resourceWorkflow.busyKey !== null}
+                        busy={resourceWorkflow.busyKey === config.key}
+                        config={config}
+                        onOpenPath={openPath}
+                        onBrowse={resourceWorkflow.browse}
+                        onPrepare={resourceWorkflow.prepare}
+                      />
+                      {services.filter((service) => service.id === "maibot"
+                        ? config.key === "maibot"
+                        : config.key === (initState.qqBackend ?? "napcat")).map((service) => (
+                        <ServiceDetail
+                          commandBusy={busy === `command:${service.id}`}
+                          commandConfig={serviceCommands.find((command) => command.serviceId === service.id)}
+                          key={service.id}
+                          onOpenPath={openPath}
+                          onResetCommand={resetCommandConfig}
+                          onSaveCommand={saveCommandConfig}
+                          service={service}
+                        />
+                      ))}
+                      {config.key === "maibot" ? (
+                        <div>
+                          <SettingsDivider className="mb-3" />
+                          <details className="group/import">
+                            <summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-medium [&::-webkit-details-marker]:hidden"><Download className="size-4" />导入配置<ChevronDown className="ml-auto size-4 group-open/import:rotate-180" /></summary>
+                            <div className="pt-3"><MaiBotConfigImportPanel disabled={maibotDataBlocked || Boolean(snapshot.runtimeOperation) || busy !== null || resourceWorkflow.busyKey !== null} /></div>
+                          </details>
+                        </div>
+                      ) : null}
                     </div>
                   ))}
-                </div>
-              {resourceMoveBlocked ? (
-                <div className="rounded-md border border-warning/40 bg-warning/15 px-3 py-2 text-xs text-foreground">
-                  {snapshot.runtimeOperation ? `正在${snapshot.runtimeOperation}，请完成或取消后再操作。` : "请先停止所有服务，再操作组件目录。"}
-                </div>
-              ) : null}
-                <div className="settings-pair-grid">
-                  <PathField label="用户数据目录" onOpen={openPath} value={snapshot.paths.userDataRoot} />
-                  <PathField label="一键包安装目录" onOpen={openPath} value={snapshot.paths.installRoot} />
-                  <PathField label="python基础环境" onOpen={openPath} value={snapshot.paths.runtimeRoot} />
-                </div>
-              </TabsContent>
+              </SettingsSection>
+            ))}
+            {resourceMoveBlocked ? (
+              <div className="rounded-md border border-warning/40 bg-warning/15 px-3 py-2 text-xs text-foreground">
+                {snapshot.runtimeOperation ? `正在${snapshot.runtimeOperation}，请完成或取消后再操作。` : "请先停止所有服务，再操作组件目录。"}
+              </div>
+            ) : null}
+            <SettingsSection className="grid gap-3">
+              <h3 className="text-base font-semibold">本机目录</h3>
+              <SettingsDivider />
+              <PathField label="用户数据目录" onOpen={openPath} value={snapshot.paths.userDataRoot} />
+              <PathField label="一键包安装目录" onOpen={openPath} value={snapshot.paths.installRoot} />
+              <PathField label="Python 基础环境" onOpen={openPath} value={snapshot.paths.runtimeRoot} />
+            </SettingsSection>
+          </TabsContent>
 
-              {developerModeEnabled ? (
-              <TabsContent className="settings-content" value="debug">
-                <SettingsSection className="flex flex-wrap items-center justify-between gap-3">
+          {developerModeEnabled ? (
+            <TabsContent className="settings-content" value="debug">
+              <h2 className="settings-page-title">调试</h2>
+              <SettingsSection className="grid gap-3">
+                <h3 className="text-base font-semibold">窗口</h3>
+                <SettingsDivider />
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-2">
                     <Smartphone className="size-4 shrink-0 text-primary" />
                     <div className="min-w-0">
@@ -1845,82 +1840,95 @@ export function SettingsStatusPanel({
                     {busy === "mini-mode" ? <Loader2 className="animate-spin" /> : <Smartphone />}
                     {miniMode ? "退出迷你模式" : "进入迷你模式"}
                   </Button>
-                </SettingsSection>
-                <p className="text-xs text-muted-foreground">
-                  调试配置用于本地开发和排查启动链路；修改后会影响之后启动的服务。
-                </p>
-
-                <SettingsSection className="grid gap-3">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
-                        <Code2 className="size-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium">MaiBot WebUI 本地构建</p>
-                        <p className="text-xs text-muted-foreground">
-                          {serviceStartupSettings.useLocalDashboard
-                            ? "MaiBot Core 启动时使用 dashboard/dist。"
-                            : "MaiBot Core 启动时使用已安装的 maibot-dashboard 包。"}
-                        </p>
-                      </div>
-                    </div>
-                    <Badge variant={serviceStartupSettings.useLocalDashboard ? "success" : "outline"}>
-                      {serviceStartupSettings.useLocalDashboard ? "本地构建" : "安装包"}
-                    </Badge>
-                  </div>
-                  <label
-                    className={cn(
-                      "settings-choice flex min-w-0 cursor-pointer items-start gap-3 p-3 transition-colors",
-                      serviceStartupSettings.useLocalDashboard
-                        ? "settings-choice-selected bg-primary/10 text-foreground"
-                        : "bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-                    )}
-                  >
-                    <Checkbox
-                      checked={serviceStartupSettings.useLocalDashboard}
-                      disabled={busy !== null || snapshot.paths.maibotDevMode === "source"}
-                      onCheckedChange={(checked) =>
-                        void saveServiceStartupSettings({
-                          ...serviceStartupSettings,
-                          useLocalDashboard: checked === true,
-                        })
-                      }
-                    />
-                    <span className="min-w-0">
-                      <span className="block text-sm font-medium">启动时使用本地 Dashboard 构建</span>
-                      <span className="mt-1 block text-xs leading-relaxed">
-                        {snapshot.paths.maibotDevMode === "source"
-                          ? "源码模式始终使用本地 Dashboard 构建。"
-                          : "开启后会向 MaiBot Core 注入 MAIBOT_WEBUI_USE_LOCAL_DASHBOARD=1，下次启动生效。"}
-                      </span>
-                    </span>
-                    {busy === "service-startup-settings" ? (
-                      <Loader2 className="ml-auto size-4 shrink-0 animate-spin text-muted-foreground" />
-                    ) : null}
-                  </label>
-                </SettingsSection>
-
-              </TabsContent>
-              ) : null}
-
-              <TabsContent className="settings-content min-h-0 grid-rows-[minmax(0,1fr)_auto] !gap-3 data-[state=active]:flex-1" value="logs">
-                <div className="min-h-0 overflow-y-auto rounded-lg border border-border bg-card">
-                  {recentLogs.length > 0 ? (
-                    recentLogs.map((entry) => <LogLine entry={entry} key={entry.id} />)
-                  ) : (
-                    <div className="px-3 py-8 text-center text-xs text-muted-foreground">暂无日志</div>
-                  )}
                 </div>
-                <Button disabled={busy !== null} onClick={clearLogs} size="sm" variant="outline">
-                  {busy === "logs" ? <Loader2 className="animate-spin" /> : <Trash2 />}
-                  清空面板日志
-                </Button>
-              </TabsContent>
-            </Tabs>
-          </CardContent>
-        </Card>
-      </div>
+              </SettingsSection>
+              <p className="text-xs text-muted-foreground">
+                调试配置用于本地开发和排查启动链路；修改后会影响之后启动的服务。
+              </p>
+
+              <SettingsSection className="grid gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+                      <Code2 className="size-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium">MaiBot WebUI 本地构建</p>
+                      <p className="text-xs text-muted-foreground">
+                        {serviceStartupSettings.useLocalDashboard
+                          ? "MaiBot Core 启动时使用 dashboard/dist。"
+                          : "MaiBot Core 启动时使用已安装的 maibot-dashboard 包。"}
+                      </p>
+                    </div>
+                  </div>
+                  <Badge variant={serviceStartupSettings.useLocalDashboard ? "success" : "outline"}>
+                    {serviceStartupSettings.useLocalDashboard ? "本地构建" : "安装包"}
+                  </Badge>
+                </div>
+                <SettingsDivider />
+                <label
+                  className={cn(
+                    "settings-choice flex min-w-0 cursor-pointer items-start gap-3 p-3 transition-colors",
+                    serviceStartupSettings.useLocalDashboard
+                      ? "settings-choice-selected bg-primary/10 text-foreground"
+                      : "bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                  )}
+                >
+                  <Checkbox
+                    checked={serviceStartupSettings.useLocalDashboard}
+                    disabled={busy !== null || snapshot.paths.maibotDevMode === "source"}
+                    onCheckedChange={(checked) =>
+                      void saveServiceStartupSettings({
+                        ...serviceStartupSettings,
+                        useLocalDashboard: checked === true,
+                      })
+                    }
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium">启动时使用本地 Dashboard 构建</span>
+                    <span className="mt-1 block text-xs leading-relaxed">
+                      {snapshot.paths.maibotDevMode === "source"
+                        ? "源码模式始终使用本地 Dashboard 构建。"
+                        : "开启后会向 MaiBot Core 注入 MAIBOT_WEBUI_USE_LOCAL_DASHBOARD=1，下次启动生效。"}
+                    </span>
+                  </span>
+                  {busy === "service-startup-settings" ? (
+                    <Loader2 className="ml-auto size-4 shrink-0 animate-spin text-muted-foreground" />
+                  ) : null}
+                </label>
+              </SettingsSection>
+
+            </TabsContent>
+          ) : null}
+
+          <TabsContent className="settings-content min-h-0 grid-rows-[auto_minmax(8rem,1fr)_auto] !gap-3 data-[state=active]:flex-1" value="logs">
+            <h2 className="settings-page-title">运行日志</h2>
+            <div className="min-h-0 overflow-y-auto rounded-lg border border-border bg-card">
+              {recentLogs.length > 0 ? (
+                <>
+                  <div aria-hidden="true" className="settings-log-columns bg-muted px-3 py-2 text-xs font-semibold">
+                    <span>时间</span>
+                    <span>来源 / 流</span>
+                    <span className="hidden sm:block">消息</span>
+                  </div>
+                  {recentLogs.map((entry) => (
+                    <div key={entry.id}>
+                      <SettingsDivider />
+                      <LogLine entry={entry} />
+                    </div>
+                  ))}
+                </>
+              ) : (
+                <div className="px-3 py-8 text-center text-xs text-muted-foreground">暂无日志</div>
+              )}
+            </div>
+            <Button disabled={busy !== null} className="justify-self-start" onClick={clearLogs} size="sm" variant="outline">
+              {busy === "logs" ? <Loader2 className="animate-spin" /> : <Trash2 />}
+              清空面板日志
+            </Button>
+          </TabsContent>
+        </div>
+      </Tabs>
     </section>
       <Dialog
         open={confirmMaiBotDataResetFirstOpen}

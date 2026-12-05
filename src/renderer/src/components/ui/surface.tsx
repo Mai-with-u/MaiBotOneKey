@@ -10,6 +10,10 @@ export function SettingsSection({ asChild = false, className, ...props }: Surfac
   return <Comp data-slot="settings-section" className={cn("settings-section min-w-0 p-3", className)} {...props} />;
 }
 
+export function SettingsDivider({ className }: { className?: string }): React.JSX.Element {
+  return <hr aria-hidden="true" className={cn("settings-divider", className)} />;
+}
+
 /** Inset data area, shared by version details, diagnostics and logs. */
 export function DataPanel({ asChild = false, className, padding = "default", tone = "default", ...props }: SurfaceProps & {
   padding?: "default" | "none";

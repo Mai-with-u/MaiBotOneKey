@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { installKeyboardFocusTracking } from "./lib/keyboard-focus";
 import { bootstrapAppearance } from "./lib/use-appearance";
 import { bootstrapTheme } from "./lib/use-theme";
 import "./styles/globals.css";
@@ -9,6 +10,8 @@ import "./styles/ui-components.css";
 
 bootstrapTheme();
 bootstrapAppearance();
+const stopKeyboardFocusTracking = installKeyboardFocusTracking();
+import.meta.hot?.dispose(stopKeyboardFocusTracking);
 
 function renderBootstrapError(error: unknown): void {
   const message = error instanceof Error ? (error.stack ?? error.message) : String(error);

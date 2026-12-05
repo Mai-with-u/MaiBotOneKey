@@ -4,9 +4,11 @@ import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { version as launcherVersion } from "../../../package.json";
 import { transitionStartupScene } from "@/lib/startup-transition";
+import { installKeyboardFocusTracking } from "@/lib/keyboard-focus";
 import { Download, Radar, PackageCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SelectMenu } from "@/components/ui/select-menu";
 import { Switch } from "@/components/ui/switch";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ChoiceCard } from "@/components/ui/choice-card";
@@ -81,7 +83,15 @@ function StartupPreview(): React.JSX.Element {
       status="正在安装依赖"
       progress={42}
       active
-      sourceSelector={<select aria-label="Python 依赖源" className="h-8 w-24 border border-input bg-background px-2 text-xs" value={source} onChange={(event) => setSource(event.target.value)}><option value="tuna">清华源</option><option value="pypi">官方 PyPI</option></select>}
+      sourceSelector={
+        <SelectMenu
+          aria-label="Python 依赖源"
+          className="h-8 w-24 text-xs"
+          options={[{ value: "tuna", label: "清华源" }, { value: "pypi", label: "官方 PyPI" }]}
+          value={source}
+          onValueChange={setSource}
+        />
+      }
       logs={logs}
       actions={<Button size="sm" variant="outline" onClick={() => setLogs((current) => [...current, { id: String(current.length), message: `演示日志 ${current.length + 1}：依赖安装继续…` }])}>追加演示日志</Button>}
     />
@@ -158,5 +168,9 @@ document.documentElement.dataset.appearanceMode = previewTheme === "modern" || p
 document.documentElement.classList.toggle("dark", previewParams.get("dark") === "1");
 document.body.className = "min-h-screen bg-background text-foreground";
 const root = createRoot(document.getElementById("root")!);
+const stopKeyboardFocusTracking = installKeyboardFocusTracking();
 root.render(previewParams.get("view") === "tabs" ? <TitlebarTabsPreview /> : previewParams.get("view") === "notice" ? <PreparationNoticePreview /> : previewParams.get("view") === "transition" ? <SceneTransitionPreview /> : previewParams.get("view") === "agreement" ? <AgreementPreview /> : previewParams.get("view") === "startup" ? <StartupPreview /> : <ControlsPreview />);
-import.meta.hot?.dispose(() => root.unmount());
+import.meta.hot?.dispose(() => {
+  stopKeyboardFocusTracking();
+  root.unmount();
+});

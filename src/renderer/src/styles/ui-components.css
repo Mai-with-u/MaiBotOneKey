@@ -90,7 +90,7 @@
   background: var(--surface-data-bg);
 }
 
-:root :is([data-slot="choice-card"], [data-slot="segmented-control"] [role="radio"], [data-slot="switch"]):focus-visible {
+:root[data-keyboard-focus] :is([data-slot="choice-card"], [data-slot="segmented-control"] [role="radio"], [data-slot="switch"]):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }

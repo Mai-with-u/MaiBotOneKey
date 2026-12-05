@@ -329,8 +329,8 @@
     inset -2px 0 0 var(--mil-lo);
 }
 
-:root[data-appearance-mode="millennium"] .retro-tabs.retro-folder-tabs [role="tab"]:focus-visible::before {
-  box-shadow: inset 0 0 0 2px var(--mil-on-side);
+:root[data-keyboard-focus][data-appearance-mode="millennium"] .retro-tabs.retro-folder-tabs [role="tab"]:focus-visible::before {
+  box-shadow: inset 0 0 0 2px var(--ring);
 }
 
 /* ---------- 键帽：按钮 ---------- */
@@ -434,8 +434,8 @@
   transform: translateY(1px);
 }
 
-:root[data-appearance-mode="millennium"] [data-variant]:focus-visible {
-  outline: 2px solid var(--mil-on-side);
+:root[data-keyboard-focus][data-appearance-mode="millennium"] [data-variant]:focus-visible {
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
@@ -564,14 +564,37 @@
 :root[data-appearance-mode="millennium"] .app-titlebar-home-face {
   border-radius: 0;
 }
-:root[data-appearance-mode="millennium"] .app-titlebar-home:not([aria-disabled="true"]):is(:hover, :focus-visible) .app-titlebar-home-face {
+:root[data-appearance-mode="millennium"] .app-titlebar-home:not([aria-disabled="true"]):hover .app-titlebar-home-face,
+:root[data-keyboard-focus][data-appearance-mode="millennium"] .app-titlebar-home:not([aria-disabled="true"]):focus-visible .app-titlebar-home-face {
   background: color-mix(in srgb, var(--mil-key-hover) 70%, transparent);
-  box-shadow: 0 0 0 2px var(--mil-on-side);
 }
-:root[data-appearance-mode="millennium"] .app-service-menu {
+:root[data-appearance-mode="millennium"] :is(.app-service-menu, [data-slot="select-menu"]) {
+  background: var(--mil-panel);
   border: 2px solid var(--mil-line);
   border-radius: 0;
-  box-shadow: 4px 4px 0 var(--mil-float-shadow);
+  box-shadow: var(--mil-bevel), 4px 4px 0 var(--mil-float-shadow);
+  color: var(--mil-ink);
+}
+
+:root[data-appearance-mode="millennium"] [data-slot="select-trigger"] {
+  border-radius: 0;
+}
+
+:root[data-appearance-mode="millennium"]
+  :is([data-slot="select-item"], .app-service-menu [role="menuitemradio"]) {
+  border-radius: 0;
+}
+
+:root[data-appearance-mode="millennium"]
+  :is([data-slot="select-item"], .app-service-menu [role="menuitemradio"])[data-state="checked"] {
+  background: var(--mil-on);
+  color: var(--mil-on-ink);
+}
+
+:root[data-appearance-mode="millennium"]
+  :is([data-slot="select-item"], .app-service-menu [role="menuitemradio"])[data-highlighted]:not([data-state="checked"]) {
+  background: var(--mil-key);
+  color: var(--mil-ink);
 }
 
 /* ---------- 凸起的塑料模块 ---------- */
@@ -637,8 +660,8 @@
   color: var(--mil-screen-dim);
 }
 
-:root[data-appearance-mode="millennium"] :is(input, textarea, select, [role="combobox"]):focus-visible {
-  outline: 2px solid var(--mil-on-side);
+:root[data-keyboard-focus][data-appearance-mode="millennium"] :is(input, textarea, select, [role="combobox"]):focus-visible {
+  outline: 2px solid var(--ring);
   outline-offset: 1px;
 }
 
@@ -764,14 +787,14 @@
   background: var(--mil-key-hover);
 }
 
-:root[data-appearance-mode="millennium"] [role="tablist"]:not(.retro-tabs) {
+:root[data-appearance-mode="millennium"] [role="tablist"]:not(.retro-tabs, .settings-sidebar) {
   background: transparent;
   border: 0;
   gap: 6px;
   padding: 0;
 }
 
-:root[data-appearance-mode="millennium"] [role="tablist"]:not(.retro-tabs) [role="tab"] {
+:root[data-appearance-mode="millennium"] [role="tablist"]:not(.retro-tabs, .settings-sidebar) [role="tab"] {
   background-color: var(--mil-key);
   /* The inset keycap shadow draws the outline; a transparent CSS border
      would leave a strip of background outside that outline. */
@@ -783,12 +806,12 @@
 }
 
 :root[data-appearance-mode="millennium"]
-  [role="tablist"]:not(.retro-tabs)
+  [role="tablist"]:not(.retro-tabs, .settings-sidebar)
   [role="tab"]:not([data-state="active"]):hover {
   background-color: var(--mil-key-hover);
 }
 
-:root[data-appearance-mode="millennium"] [role="tablist"]:not(.retro-tabs) [role="tab"][data-state="active"] {
+:root[data-appearance-mode="millennium"] [role="tablist"]:not(.retro-tabs, .settings-sidebar) [role="tab"][data-state="active"] {
   background-color: var(--mil-on);
   box-shadow: var(--mil-pressed);
   color: var(--mil-on-ink);
@@ -901,10 +924,48 @@
 
 /* ---------- 设置页 ---------- */
 
+:root[data-appearance-mode="millennium"] .settings-layout {
+  --settings-divider-size: 4px;
+  --settings-divider-horizontal: linear-gradient(to bottom, var(--mil-lo) 50%, var(--mil-hi) 50%);
+  --settings-divider-vertical: linear-gradient(to right, var(--mil-lo) 50%, var(--mil-hi) 50%);
+}
+
+:root[data-appearance-mode="millennium"] .settings-sidebar [role="tab"] {
+  border-radius: 0;
+  color: var(--mil-ink);
+  font-weight: 700;
+}
+
+:root[data-appearance-mode="millennium"] .settings-icon-option:has([data-state="checked"]) {
+  border-color: var(--mil-line);
+  background: var(--mil-on);
+}
+
+:root[data-appearance-mode="millennium"] .settings-sidebar [role="tab"][data-state="active"] {
+  border-color: transparent;
+  background: var(--mil-on);
+  color: var(--mil-on-ink);
+  box-shadow: var(--mil-pressed);
+}
+
+:root[data-keyboard-focus][data-appearance-mode="millennium"] .settings-sidebar [role="tab"]:focus-visible {
+  outline: 2px solid var(--mil-accent-text);
+  outline-offset: 1px;
+}
+
+:root[data-appearance-mode="millennium"] .settings-compact-options > * {
+  border: 2px solid var(--mil-lo);
+  border-radius: 0;
+}
+
 /* 分区卡片不叠底部厚度，避免一页里全是阴影 */
 :root[data-appearance-mode="millennium"] .settings-section {
   box-shadow: var(--mil-bevel);
   padding-block: 1.25rem;
+}
+
+:root[data-appearance-mode="millennium"] .settings-pane .settings-section {
+  padding-block: 0.875rem;
 }
 
 :root[data-appearance-mode="millennium"] .settings-option-list > *,
@@ -1040,8 +1101,6 @@
     .settings-option-list > *,
     .settings-option-inline,
     .settings-option-inline > *,
-    .settings-negative-tabs,
-    .settings-negative-tabs [role="tab"],
     .retro-panel,
     .retro-control,
     .retro-mascot-frame,
@@ -1353,7 +1412,7 @@
   width: 69.17%;
 }
 
-:root[data-appearance-mode="millennium"] .mil-launch-screen-hit:focus-visible {
+:root[data-keyboard-focus][data-appearance-mode="millennium"] .mil-launch-screen-hit:focus-visible {
   outline: 3px solid var(--mil-on);
   outline-offset: 2px;
 }
