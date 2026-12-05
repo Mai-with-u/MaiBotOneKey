@@ -186,6 +186,7 @@ export function MillenniumStatusPanel({
   phase,
   title,
   busy,
+  hostOnly = false,
   onStart,
   onStop,
   onOpenTerminal,
@@ -195,6 +196,7 @@ export function MillenniumStatusPanel({
   phase: MillenniumServicePhase;
   title: string;
   busy: boolean;
+  hostOnly?: boolean;
   onStart?: () => void;
   onStop?: () => void;
   onOpenTerminal?: () => void;
@@ -229,7 +231,7 @@ export function MillenniumStatusPanel({
     primary = (
       <Button className={primaryClassName} disabled={busy || !handleStart} onClick={handleStart}>
         {busy ? <Loader2 className="animate-spin" /> : phase === "error" ? <RotateCcw /> : <Play />}
-        {phase === "error" ? "重新启动" : "启动麦麦"}
+        {hostOnly ? "启动宿主" : phase === "error" ? "重新启动" : "启动麦麦"}
       </Button>
     );
   } else if (transitioning) {
@@ -268,7 +270,7 @@ export function MillenniumStatusPanel({
     secondaryKeys.push(
       <Button disabled={busy} key="stop" onClick={onStop} variant="outline">
         <Square />
-        停止
+        {hostOnly ? "关闭宿主" : "停止"}
       </Button>,
     );
   }

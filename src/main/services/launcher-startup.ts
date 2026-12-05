@@ -22,6 +22,7 @@ export function saveOpenAtLogin(app: LoginItemApp, enabled: boolean, platform = 
 }
 
 type StartupSnapshot = Pick<DesktopSnapshot, "initState" | "services" | "runtimeOperation" | "serviceStartupSettings">;
+type HostStartupSnapshot = StartupSnapshot & Pick<DesktopSnapshot, "startupAgreement">;
 
 /** One attempt per launcher session. A manual service operation takes precedence. */
 export class LauncherAutoStart {
@@ -45,5 +46,53 @@ export class LauncherAutoStart {
     if (snapshot.runtimeOperation || !init.isReady || !configured) return;
     this.cancel();
     void Promise.resolve().then(this.start).catch(this.onError);
+  }
+}
+
+/** Choose how to launch only after probing the installed Core. */
+export class LauncherStartupCoordinator {
+  private pending = true;
+  private checking = false;
+  private latest?: HostStartupSnapshot;
+  private lastError?: string;
+
+  constructor(
+    private readonly legacy: Pick<LauncherAutoStart, "cancel" | "consider">,
+    private readonly detect: () => Promise<"host" | "legacy" | undefined>,
+    private readonly startHost: () => Promise<unknown>,
+    private readonly onError: (message: string) => void,
+  ) {}
+
+  cancel(): void {
+    this.pending = false;
+    this.legacy.cancel();
+  }
+
+  consider(snapshot: HostStartupSnapshot): void {
+    this.latest = snapshot;
+    if (!this.pending || this.checking || !this.isReady(snapshot)) return;
+    this.checking = true;
+    void Promise.resolve().then(this.detect).then(async (mode) => {
+      if (!this.pending || !this.latest || !this.isReady(this.latest)) return;
+      this.lastError = undefined;
+      if (mode === "legacy") {
+        this.legacy.consider(this.latest);
+      } else if (mode === "host") {
+        this.cancel();
+        const host = this.latest.services.find((service) => service.id === "maibot");
+        if (!host?.managed && host?.status !== "starting") await this.startHost();
+      }
+    }).catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      if (this.lastError === message) return;
+      this.lastError = message;
+      this.onError(message);
+    }).finally(() => { this.checking = false; });
+  }
+
+  private isReady(snapshot: HostStartupSnapshot): boolean {
+    return snapshot.startupAgreement.isDismissed && !snapshot.runtimeOperation &&
+      !snapshot.initState.checks.some((check) => check.status === "error" &&
+        !check.id.startsWith("napcat-") && check.id !== "snowluma-entry");
   }
 }

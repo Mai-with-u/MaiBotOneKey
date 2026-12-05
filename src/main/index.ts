@@ -466,17 +466,21 @@ function createTray(): Tray {
   };
 
   nextTray.setToolTip("MaiBot OneKey");
-  nextTray.setContextMenu(
-    Menu.buildFromTemplate([
+  let hostMode: boolean | undefined;
+  const updateMenu = () => {
+    const nextHostMode = serviceManager.snapshot().some((service) => service.maibotHost);
+    if (nextTray.isDestroyed() || hostMode === nextHostMode) return;
+    hostMode = nextHostMode;
+    nextTray.setContextMenu(Menu.buildFromTemplate([
       { label: "\u663e\u793a MaiBot OneKey", click: showMainWindow },
       { type: "separator" },
       {
-        label: "\u542f\u52a8\u5168\u90e8\u670d\u52a1",
-        click: withLog(() => serviceManager.startAll()),
+        label: hostMode ? "启动当前麦麦实例" : "启动全部服务",
+        click: withLog(() => serviceManager.runLauncherGroupAction("start")),
       },
       {
-        label: "\u505c\u6b62\u5168\u90e8\u670d\u52a1",
-        click: withLog(() => serviceManager.stopAll()),
+        label: hostMode ? "停止当前麦麦实例" : "停止全部服务",
+        click: withLog(() => serviceManager.runLauncherGroupAction("stop")),
       },
       {
         label: "\u6253\u5f00\u65e5\u5fd7\u76ee\u5f55",
@@ -484,8 +488,10 @@ function createTray(): Tray {
       },
       { type: "separator" },
       { label: "\u5173\u95ed\u5e94\u7528", click: requestQuit },
-    ]),
-  );
+    ]));
+  };
+  updateMenu();
+  serviceManager.on("snapshot", updateMenu);
   nextTray.on("double-click", showMainWindow);
   return nextTray;
 }

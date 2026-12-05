@@ -378,6 +378,7 @@ function MaiBotWebuiStatusPanel({
         onOpenTerminal={onOpenTerminal}
         onStart={service ? () => onStart(service.id) : undefined}
         onStop={service && onStop ? () => onStop(service.id) : undefined}
+        hostOnly={Boolean(service?.maibotHost)}
         phase={phase}
         title={title}
       />
@@ -422,7 +423,7 @@ function MaiBotWebuiStatusPanel({
                       variant="outline"
                     >
                       {busy ? <Loader2 className="animate-spin" /> : <Play />}
-                      启动
+                      {service.maibotHost ? "启动宿主" : "启动"}
                     </Button>
                     <span>{pluginContext ? "连接插件页面。" : "建立连接并开始使用。"}</span>
                   </>
@@ -627,6 +628,18 @@ export function DesktopShell(): React.JSX.Element {
     actionBusy !== null || Boolean(snapshot?.runtimeOperation) ||
     services.some((service) => service.status === "starting" || service.status === "stopping");
   const hasActiveServiceProcess = services.some(isServiceProcessActive);
+  const maibotHostMode = Boolean(maibotService?.maibotHost);
+  const selectedMaiBotInstance = maibotService?.maibotHost?.instance;
+  const primaryServiceActive = maibotHostMode ? selectedMaiBotInstance?.status === "running" : hasActiveServiceProcess;
+  const instanceTransitioning = selectedMaiBotInstance?.status === "starting" || selectedMaiBotInstance?.status === "stopping";
+  const reportMaiBotSelection = useCallback((botId: string | null) => {
+    void window.maibotDesktop?.services.selectMaiBotInstance(botId).catch((error) => setActionError(errorMessage(error)));
+  }, []);
+  const syncMaiBotSelection = useCallback(async () => {
+    if (!maibotHostMode) return;
+    const selected = await webviewControlsRef.current?.readSelectedMaiBotInstance();
+    if (selected !== undefined) await window.maibotDesktop?.services.selectMaiBotInstance(selected);
+  }, [maibotHostMode]);
   const openMaiBotRoot = useCallback(() => {
     const maibotRoot = snapshot?.paths.maibotRoot;
     if (!maibotRoot) {
@@ -683,39 +696,52 @@ export function DesktopShell(): React.JSX.Element {
       async () => window.maibotDesktop?.services.stopAll() ?? [],
     );
   }, [runServiceAction]);
-  const runPrimaryServiceAction = useCallback(() => {
-    if (primaryServiceActionTransitioning) {
-      return;
-    }
-    if (hasActiveServiceProcess) {
-      stopAll();
-      return;
-    }
-    startAll();
-  }, [hasActiveServiceProcess, primaryServiceActionTransitioning, startAll, stopAll]);
-  const primaryServiceActionLabel = snapshot?.runtimeOperation ? `正在${snapshot.runtimeOperation}` : primaryServiceActionTransitioning
-    ? actionBusy?.includes(":stop") || actionBusy === "all:stop" || services.some((service) => service.status === "stopping")
-      ? "正在停止服务"
-      : "正在启动服务"
-    : hasActiveServiceProcess ? "停止全部服务" : "启动全部服务";
-  const primaryServiceActionDisabled = primaryServiceActionTransitioning;
   const startService = useCallback(
     (id: ServiceId) => {
       void runServiceAction(`${id}:start`, async () => {
         if (!window.maibotDesktop) throw new Error("Electron bridge 未连接");
-        return window.maibotDesktop.services.start(id);
+        if (id === "maibot") await syncMaiBotSelection();
+        return window.maibotDesktop.services.start(id, id === "maibot" ? selectedMaiBotInstance?.id : undefined);
       });
     },
-    [runServiceAction],
+    [runServiceAction, selectedMaiBotInstance?.id, syncMaiBotSelection],
   );
   const stopService = useCallback(
     (id: ServiceId) =>
       void runServiceAction(`${id}:stop`, async () => {
         if (!window.maibotDesktop) throw new Error("Electron bridge 未连接");
-        return window.maibotDesktop.services.stop(id);
+        if (id === "maibot") await syncMaiBotSelection();
+        return window.maibotDesktop.services.stop(id, id === "maibot" ? selectedMaiBotInstance?.id : undefined);
       }),
-    [runServiceAction],
+    [runServiceAction, selectedMaiBotInstance?.id, syncMaiBotSelection],
   );
+  const runMaiBotHost = useCallback((action: "start" | "stop") => {
+    void runServiceAction(`host:${action}`, async () => {
+      if (!window.maibotDesktop) throw new Error("Electron bridge 未连接");
+      return action === "stop" ? window.maibotDesktop.services.stopMaiBotHost() : window.maibotDesktop.services.startMaiBotHost();
+    });
+  }, [runServiceAction]);
+  const primaryServiceActionDisabled = primaryServiceActionTransitioning || instanceTransitioning ||
+    (maibotHostMode && (!maibotWebviewAvailable || !selectedMaiBotInstance));
+  const runPrimaryServiceAction = useCallback(() => {
+    if (primaryServiceActionDisabled) return;
+    if (maibotHostMode) {
+      if (primaryServiceActive) stopService("maibot");
+      else startService("maibot");
+    } else if (primaryServiceActive) {
+      stopAll();
+    } else {
+      startAll();
+    }
+  }, [maibotHostMode, primaryServiceActionDisabled, primaryServiceActive, startAll, startService, stopAll, stopService]);
+  const primaryServiceActionLabel = snapshot?.runtimeOperation ? `正在${snapshot.runtimeOperation}` : maibotHostMode
+    ? !maibotWebviewAvailable ? "宿主与 WebUI 尚未就绪"
+      : selectedMaiBotInstance ? `${primaryServiceActive ? "停止" : "启动"} ${selectedMaiBotInstance.name}`
+        : "请先在 WebUI 选择麦麦实例"
+    : primaryServiceActionTransitioning
+      ? actionBusy?.includes(":stop") || services.some((service) => service.status === "stopping")
+        ? "正在停止服务" : "正在启动服务"
+      : primaryServiceActive ? "停止全部服务" : "启动全部服务";
   const selectTab = useCallback((value: string) => {
     if (value === "maibot") {
       // Returning to the tab must preserve the guest's current document and route.
@@ -890,7 +916,9 @@ export function DesktopShell(): React.JSX.Element {
       )}
     >
     <ServiceStatusPill
-      active={hasActiveServiceProcess}
+      active={primaryServiceActive}
+      primaryDisabled={primaryServiceActionDisabled}
+      onToggleMaiBotHost={maibotHostMode ? () => runMaiBotHost(maibotService?.managed ? "stop" : "start") : undefined}
       onOpenExternal={maibotPageControllable ? () => webviewControlsRef.current?.openExternal() : undefined}
       onPrimary={runPrimaryServiceAction}
       onReload={maibotPageControllable ? () => webviewControlsRef.current?.refresh() : undefined}
@@ -902,7 +930,7 @@ export function DesktopShell(): React.JSX.Element {
       qqBackendAvailable={Boolean(qqBackendService) && messagePlatformConfigured}
       qqBackendName={qqBackendName}
       service={maibotService}
-      transitioning={primaryServiceActionDisabled}
+      transitioning={primaryServiceActionTransitioning || instanceTransitioning}
       webuiUrl={maibotWebviewAvailable ? maibotService?.url : undefined}
     />
     <div className="flex items-center" ref={setMaibotUpdateHost} />
@@ -1000,13 +1028,13 @@ export function DesktopShell(): React.JSX.Element {
 
   const maibotWebuiStatusPanel = (
     <MaiBotWebuiStatusPanel
-      busy={actionBusy?.startsWith("maibot:") ?? false}
+      busy={actionBusy?.startsWith("maibot:") || actionBusy?.startsWith("host:") || false}
       millennium={appearance.mode === "millennium"}
       onOpenFolder={openMaiBotRoot}
       onOpenSettings={() => selectTab("settings")}
       onOpenTerminal={showTerminalTab ? () => selectTab("terminal") : undefined}
-      onStart={startService}
-      onStop={stopService}
+      onStart={maibotHostMode ? () => runMaiBotHost("start") : startService}
+      onStop={maibotHostMode ? () => runMaiBotHost("stop") : stopService}
       retro={useRetroChrome}
       service={maibotService}
     />
@@ -1147,6 +1175,7 @@ export function DesktopShell(): React.JSX.Element {
                   title="MaiBot WebUI"
                   toolbarPlacement="external"
                   onWebuiLayout={handleWebuiLayout}
+                  onMaiBotInstanceSelection={maibotHostMode ? reportMaiBotSelection : undefined}
                   controlsRef={webviewControlsRef}
                   reloadTrigger={maibotWebviewNavigationRequest}
                   url={maibotWebviewTarget.entryUrl}

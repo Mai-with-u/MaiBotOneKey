@@ -1,7 +1,9 @@
 ﻿import { execFile, spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { cp, lstat, mkdir, readFile, readlink, rename, rm, symlink, unlink, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, readFile, readdir, readlink, rename, rm, stat, symlink, unlink, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { parse as parseToml } from "smol-toml";
 import { isWindowsLongPathError } from "../../shared/windows-long-path";
 import type {
   ManagedPythonPackage,
@@ -31,6 +33,7 @@ const STARTUP_UPGRADE_IDLE_TIMEOUT_MS = 10_000;
 const SIMPLE_ACCEPT = "application/vnd.pypi.simple.v1+json, application/json;q=0.9, text/html;q=0.8";
 const PYTHON_RUNTIME_DIR = "python";
 const PYTHON_ENV_MANIFEST = "maibot-python-env.json";
+const STARTUP_DEPENDENCIES_RECEIPT = "maibot-startup-dependencies-v1";
 const UNIX_PYTHON_LINKS = ["python", "python3"] as const;
 
 interface SimpleProjectFile {
@@ -52,7 +55,7 @@ interface FetchTextResult {
 
 interface StartupDependencyUpgradeResult {
   sourceFile: string;
-  sourceUrl: string;
+  sourceUrl?: string;
   targetDir: string;
   output: string[];
   installedAt: number;
@@ -653,11 +656,11 @@ export class PythonDependencyManager {
     };
   }
 
-  async upgradeStartupDependencies(onOutput?: PythonOutputHandler): Promise<StartupDependencyUpgradeResult> {
+  async upgradeStartupDependencies(onOutput?: PythonOutputHandler, onPreparing?: () => void): Promise<StartupDependencyUpgradeResult> {
     if (!this.startupUpgradePromise) {
       const controller = new AbortController();
       this.startupUpgradeAbort = controller;
-      this.startupUpgradePromise = this.installProjectDeclaredDependencies(controller.signal, onOutput).finally(() => {
+      this.startupUpgradePromise = this.installProjectDeclaredDependencies(controller.signal, onOutput, onPreparing).finally(() => {
         if (this.startupUpgradeAbort === controller) {
           this.startupUpgradeAbort = undefined;
         }
@@ -710,6 +713,7 @@ export class PythonDependencyManager {
   private async installProjectDeclaredDependencies(
     signal?: AbortSignal,
     onOutput?: PythonOutputHandler,
+    onPreparing?: () => void,
   ): Promise<StartupDependencyUpgradeResult> {
     if (!this.fixedEnvironment && isMaiBotPackageMode(this.paths)) {
       const deployment = readMaiBotDeployment(this.paths.maibotRoot);
@@ -717,7 +721,6 @@ export class PythonDependencyManager {
       const output = await this.runPython(["-I", "-c", "from importlib.metadata import version; import sys; actual=version('maibot'); assert actual == sys.argv[1], f'MaiBot version mismatch: {actual}'; import src.cli.tool; print(actual)", deployment.packageVersion], signal, onOutput);
       return { sourceFile: "MaiBot package metadata", sourceUrl: deployment.sourceUrl, targetDir: this.getPythonPackagesRoot(), output, installedAt: Date.now() };
     }
-    await this.ensurePythonEnvironment(onOutput);
     const maibotRoot = this.paths.maibotRoot;
     const requirementsPath = join(maibotRoot, "requirements.txt");
     const pyprojectPath = join(maibotRoot, "pyproject.toml");
@@ -739,13 +742,29 @@ export class PythonDependencyManager {
       throw new Error(`MaiBot pyproject.toml has no usable [project.dependencies]: ${pyprojectPath}`);
     }
 
+    const sourceDependencies = pyprojectDependencies.length > 0
+      ? pyprojectDependencies
+      : await readRequirementsFile(requirementsPath);
+    const receiptPath = join(this.getPythonEnvRoot(), STARTUP_DEPENDENCIES_RECEIPT);
+    const fingerprint = await this.startupDependencyFingerprint(sourceFile, sourceDependencies);
+    const previous = fingerprint ? await readFile(receiptPath, "utf8").catch(() => undefined) : undefined;
+    signal?.throwIfAborted();
+    if (fingerprint && previous === fingerprint) {
+      return { sourceFile, targetDir: this.getPythonPackagesRoot(), output: [], installedAt: Date.now() };
+    }
+
+    onPreparing?.();
+    await this.ensurePythonEnvironment(onOutput);
+    const remember = async (): Promise<void> => {
+      const current = await this.startupDependencyFingerprint(sourceFile, sourceDependencies);
+      signal?.throwIfAborted();
+      if (current) await writeFile(receiptPath, current, "utf8").catch(() => undefined);
+    };
+
     if (pyprojectDependencies.length > 0) {
       onOutput?.(`using pyproject dependencies (${pyprojectDependencies.length} entries)`);
     }
 
-    const sourceDependencies = pyprojectDependencies.length > 0
-      ? pyprojectDependencies
-      : await readRequirementsFile(requirementsPath);
     let unsatisfied: UnsatisfiedDependency[];
     try {
       unsatisfied = pyprojectDependencies.length > 0
@@ -778,6 +797,7 @@ export class PythonDependencyManager {
     }
 
     if (unsatisfied.length === 0) {
+      await remember();
       const output = ["all declared requirements are already satisfied in portable Python environment"];
       for (const line of output) {
         onOutput?.(line);
@@ -820,6 +840,7 @@ export class PythonDependencyManager {
       onOutput,
     );
     await this.cleanupLegacyPythonDependencyRoot(onOutput);
+    if (corruptInstalled.length === 0) await remember();
 
     return {
       sourceFile,
@@ -828,6 +849,34 @@ export class PythonDependencyManager {
       output: result.output,
       installedAt: Date.now(),
     };
+  }
+
+  async invalidateStartupDependencies(): Promise<void> {
+    await unlink(join(this.getPythonEnvRoot(), STARTUP_DEPENDENCIES_RECEIPT)).catch(() => undefined);
+  }
+
+  private async startupDependencyFingerprint(sourceFile: string, requirements: string[]): Promise<string | undefined> {
+    const python = this.getExistingPythonEnvPath();
+    const packages = this.getExistingPythonSitePackagesRoot();
+    if (!python || !packages) return undefined;
+    const identity = async (path: string) => {
+      const info = await stat(path);
+      return [info.size, info.mtimeMs, info.ctimeMs];
+    };
+    try {
+      const files = (await readdir(packages)).filter((name) => name !== "__pycache__").sort();
+      const distributions = files.filter((name) => /\.(?:dist-info|egg-info|egg-link|pth)$/iu.test(name));
+      const metadata = await Promise.all(distributions.map(async (name) => {
+        const path = join(packages, name);
+        const entries = name.endsWith(".dist-info") ? ["METADATA", "RECORD"] : [];
+        return [name, await identity(path), await Promise.all(entries.map((file) => identity(join(path, file)).catch(() => null)))];
+      }));
+      return createHash("sha256").update(JSON.stringify([
+        sourceFile, requirements, python, await identity(python), packages, files, metadata,
+      ])).digest("hex");
+    } catch {
+      return undefined;
+    }
   }
 
   private async installRequirementsIntoEnvironment(
@@ -977,26 +1026,11 @@ print(json.dumps(missing, ensure_ascii=False))
   }
 
   private async readPyprojectDependencies(pyprojectPath: string): Promise<string[]> {
-    const script = String.raw`
-import json
-import pathlib
-import sys
-
-try:
-    import tomllib
-except ModuleNotFoundError:
-    import tomli as tomllib
-
-data = tomllib.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
-dependencies = data.get("project", {}).get("dependencies", [])
-if not isinstance(dependencies, list):
-    dependencies = []
-print(json.dumps([item for item in dependencies if isinstance(item, str) and item.strip()]))
-`;
-    const output = await this.runPython(["-c", script, pyprojectPath]);
-    const raw = output.find((line) => line.trim().startsWith("[")) ?? "[]";
-    const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+    const manifest = parseToml(await readFile(pyprojectPath, "utf8")) as { project?: { dependencies?: unknown } };
+    const dependencies = manifest.project?.dependencies;
+    return Array.isArray(dependencies)
+      ? dependencies.filter((item): item is string => typeof item === "string" && Boolean(item.trim()))
+      : [];
   }
 
   private async getUnsatisfiedDependencySpecifiers(dependencies: string[]): Promise<UnsatisfiedDependency[]> {

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { LauncherAutoStart, readOpenAtLogin, saveOpenAtLogin } from "../../../src/main/services/launcher-startup";
+import { LauncherAutoStart, LauncherStartupCoordinator, readOpenAtLogin, saveOpenAtLogin } from "../../../src/main/services/launcher-startup";
 import { defaultServiceStartupSettings } from "../../../src/main/services/service-startup-defaults";
 
 const ready = () => ({
@@ -9,6 +9,44 @@ const ready = () => ({
   services: [], runtimeOperation: undefined,
 }) as any;
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test("the new Core starts only the host after consent, without the old service setting or a QQ account", async () => {
+  let hosts = 0;
+  let oldServices = 0;
+  const legacy = new LauncherAutoStart(true, async () => { oldServices++; }, () => {});
+  const startup = new LauncherStartupCoordinator(legacy, async () => "host", async () => { hosts++; }, () => {});
+  const snapshot = ready();
+  snapshot.serviceStartupSettings.autoStartServices = false;
+  snapshot.initState = { isReady: false, messagePlatformConfigured: false, checks: [{ id: "snowluma-entry", status: "error" }] };
+  startup.consider({ ...snapshot, startupAgreement: { isDismissed: false } });
+  await flush();
+  expect(hosts).toBe(0);
+  startup.consider(snapshot);
+  startup.consider(snapshot);
+  await flush();
+  startup.consider(snapshot);
+  await flush();
+  expect(hosts).toBe(1);
+  expect(oldServices).toBe(0);
+});
+
+test("an unknown Core waits and a detected legacy Core follows the old auto-start preference", async () => {
+  let hosts = 0;
+  let oldServices = 0;
+  let mode: "legacy" | undefined;
+  const legacy = new LauncherAutoStart(true, async () => { oldServices++; }, () => {});
+  const startup = new LauncherStartupCoordinator(legacy, async () => mode, async () => { hosts++; }, () => {});
+  const snapshot = ready();
+  snapshot.initState.checks = [];
+  startup.consider(snapshot);
+  await flush();
+  expect(oldServices).toBe(0);
+  mode = "legacy";
+  startup.consider(snapshot);
+  await flush();
+  expect(oldServices).toBe(1);
+  expect(hosts).toBe(0);
+});
 
 test("auto-start waits for initialization, QQ configuration and resource operations, then runs once", async () => {
   let starts = 0;

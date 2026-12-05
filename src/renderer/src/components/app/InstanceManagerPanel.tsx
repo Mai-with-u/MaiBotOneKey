@@ -5,7 +5,7 @@ import type { InstanceCreateRequest, LauncherInstanceState } from "@shared/contr
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { SettingsSection } from "@/components/ui/surface";
+import { SettingsDivider, SettingsSection } from "@/components/ui/surface";
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from "@/components/ui/dialog";
 
 const labels = { maibot: "MaiBot" };
@@ -28,11 +28,15 @@ export function InstanceManagerPanel({ blocked }: { blocked: boolean }) {
       <div className="flex items-center gap-2"><Bot className="size-5 text-primary" /><p className="text-base font-semibold">MaiBot 实例</p><Badge variant="outline">单实例运行</Badge></div>
       <div className="flex gap-2">{(["new", "existing"] as const).map(mode => <Button key={mode} size="sm" variant="outline" disabled={disabled} onClick={() => setDraft({ name: "", mode, paths: { maibot: "" } })}>{mode === "new" ? <Plus /> : <FolderOpen />}{mode === "new" ? "新建" : "接入"}</Button>)}</div>
     </div>
-    {state.instances.map(item => <div key={item.id} className={`rounded-md border p-3 ${item.id === state.activeId ? "border-primary/60 bg-primary/10" : "border-border"}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex min-w-0 flex-wrap items-center gap-2">{item.id === state.activeId ? <CheckCircle2 className="size-4 shrink-0 text-primary" /> : <Bot className="size-4 shrink-0 text-muted-foreground" />}<span className="break-all text-sm font-medium">{item.name}</span>{item.id === state.activeId && <Badge variant="secondary">当前实例</Badge>}{item.development && <Badge variant="secondary">{item.development.mode === "source" ? "源码调试" : "PyPI 开发"}</Badge>}{item.legacy && <Badge variant="secondary">旧版接入</Badge>}</div>
-        <div className="flex gap-2"><Button size="icon" variant="ghost" aria-label={`重命名 ${item.name}`} title="重命名" disabled={disabled} onClick={() => setEdit({ id: item.id, name: item.name })}><Pencil className="size-4" /></Button><Button size="icon" variant="ghost" aria-label={`切换到 ${item.name}`} title="切换实例" disabled={disabled || item.id === state.activeId} onClick={() => void run(async () => { await api.selectInstance(item.id); })}><ArrowRightLeft className="size-4" /></Button><Button size="icon" variant="ghost" aria-label={`移除 ${item.name}`} title="移除登记，保留文件" disabled={disabled || item.id === state.activeId || Boolean(item.development)} onClick={() => setRemoveId(item.id)}><Trash2 className="size-4" /></Button></div>
+    <SettingsDivider />
+    {state.instances.map((item, index) => <div key={item.id}>
+      {index > 0 && <SettingsDivider className="mb-3" />}
+      <div className={`px-3 py-2 ${item.id === state.activeId ? "bg-primary/10" : ""}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex min-w-0 flex-wrap items-center gap-2">{item.id === state.activeId ? <CheckCircle2 className="size-4 shrink-0 text-primary" /> : <Bot className="size-4 shrink-0 text-muted-foreground" />}<span className="break-all text-sm font-medium">{item.name}</span>{item.id === state.activeId && <Badge variant="secondary">当前实例</Badge>}{item.development && <Badge variant="secondary">{item.development.mode === "source" ? "源码调试" : "PyPI 开发"}</Badge>}{item.legacy && <Badge variant="secondary">旧版接入</Badge>}</div>
+          <div className="flex gap-2"><Button size="icon" variant="ghost" aria-label={`重命名 ${item.name}`} title="重命名" disabled={disabled} onClick={() => setEdit({ id: item.id, name: item.name })}><Pencil className="size-4" /></Button><Button size="icon" variant="ghost" aria-label={`切换到 ${item.name}`} title="切换实例" disabled={disabled || item.id === state.activeId} onClick={() => void run(async () => { await api.selectInstance(item.id); })}><ArrowRightLeft className="size-4" /></Button><Button size="icon" variant="ghost" aria-label={`移除 ${item.name}`} title="移除登记，保留文件" disabled={disabled || item.id === state.activeId || Boolean(item.development)} onClick={() => setRemoveId(item.id)}><Trash2 className="size-4" /></Button></div>
+        </div>
+        <dl className="mt-2 grid gap-1 text-xs text-muted-foreground">{(Object.keys(labels) as (keyof typeof labels)[]).map(key => <div key={key} className="break-all"><dt className="sr-only">{labels[key]} 目录</dt><dd className="inline">{item.paths[key]}</dd></div>)}</dl>
       </div>
-      <dl className="mt-2 grid gap-1 text-xs text-muted-foreground">{(Object.keys(labels) as (keyof typeof labels)[]).map(key => <div key={key} className="break-all"><dt className="sr-only">{labels[key]} 目录</dt><dd className="inline">{item.paths[key]}</dd></div>)}</dl>
     </div>)}
     {blocked && <p className="text-xs text-muted-foreground">请先停止所有服务并等待当前操作完成，再管理实例。</p>}
     <Dialog open={Boolean(draft)} onOpenChange={open => { if (!open && !busy) setDraft(null); }}><DialogContent><DialogHeader title={draft?.mode === "new" ? "新建实例" : "接入已有实例"} /><DialogBody className="grid gap-3">

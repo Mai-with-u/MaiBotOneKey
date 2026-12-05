@@ -6,10 +6,11 @@ import { tmpdir } from "node:os";
 import { EventEmitter } from "node:events";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
-import type { RuntimePaths } from "../../../src/shared/contracts";
+import type { MaiBotInstanceStatus, RuntimePaths } from "../../../src/shared/contracts";
 import { MaiBotDeploymentManager } from "../../../src/main/services/maibot-deployment-manager";
 import { InitManager } from "../../../src/main/services/init-manager";
 import { ServiceManager } from "../../../src/main/services/service-manager";
+import { MaiBotHostCommand } from "../../../src/main/services/maibot-host-command";
 import { ModuleUpdater } from "../../../src/main/services/module-updater";
 import { activePythonEnvironmentRoot, deploymentFile, isMaiBotPackageMode, MAIBOT_BUNDLED_AGREEMENTS_VERSION, maiBotEnvironmentRoot, readMaiBotDeployment } from "../../../src/main/services/maibot-deployment-state";
 
@@ -62,6 +63,87 @@ test("fresh instances use PyPI; source directories remain source until migration
   expect(isMaiBotPackageMode(source.paths)).toBe(false);
   const manifest = JSON.parse(await readFile("resources/maibot-package/package.json", "utf8"));
   expect(manifest.agreements_version).toBe(MAIBOT_BUNDLED_AGREEMENTS_VERSION);
+});
+
+test("host capability comes from Core help, and control passes exactly one Bot ID", async () => {
+  const legacy = await fixture(true);
+  const current = await fixture(true);
+  const python = execFileSync("python", ["-c", "import sys; print(sys.executable)"], { encoding: "utf8" }).trim();
+  const legacyCommand = new MaiBotHostCommand(legacy.paths, () => python);
+  const host = new MaiBotHostCommand(current.paths, () => python);
+  expect(await legacyCommand.detect()).toBe("legacy");
+  const legacyCli = join(legacy.instance, "src", "cli");
+  await mkdir(legacyCli, { recursive: true });
+  await writeFile(join(legacyCli, "tool.py"), [
+    "import argparse",
+    "parser = argparse.ArgumentParser()",
+    "parser.add_subparsers().add_parser('status')",
+    "parser.parse_args()",
+  ].join("\n"));
+  expect(await legacyCommand.detect()).toBe("legacy");
+  const cli = join(current.instance, "src", "cli");
+  await mkdir(cli, { recursive: true });
+  await writeFile(join(cli, "tool.py"), [
+    "import json, os, sys",
+    "args = sys.argv[1:]",
+    "if args == ['run', '--help']:",
+    "    print('usage: maibot run [--host-only]')",
+    "elif args[:2] == ['host', 'status']:",
+    "    print(json.dumps([{'bot_id': 'first', 'name': 'First', 'status': 'stopped'},",
+    "                      {'bot_id': 'second', 'name': 'Second', 'status': 'migrating'},",
+    "                      {'bot_id': 'third', 'name': 'Third', 'status': 'exited'}]))",
+    "else:",
+    "    assert args[:2] in (['host', 'start'], ['host', 'stop'])",
+    "    assert args[2:] == ['--directory', os.getcwd(), '--bot-id', 'second']",
+    "    status = 'running' if args[1] == 'start' else 'stopped'",
+    "    print(json.dumps({'bot_id': 'second', 'name': 'Second', 'status': status}))",
+  ].join("\n"));
+  expect(await host.detect()).toBe("host");
+  expect(host.launchCommand().slice(-4)).toEqual(["run", "--host-only", "--directory", current.instance]);
+  expect((await host.status()).map((instance) => [instance.id, instance.status])).toEqual([["first", "stopped"], ["second", "starting"], ["third", "stopped"]]);
+  expect((await host.control("start", "second")).status).toBe("running");
+  expect((await host.control("stop", "second")).status).toBe("stopped");
+});
+
+test("launcher actions control the selected worker without stopping the new host, and still control old processes", async () => {
+  const { paths } = await fixture(true);
+  Object.assign(paths, { runtimeRoot: join(paths.installRoot, "runtime"), bundledModulesRoot: join(paths.installRoot, "bundled"),
+    logsRoot: join(paths.installRoot, "logs"), napcatRoot: join(paths.installRoot, "napcat"), snowlumaRoot: join(paths.installRoot, "snowluma") });
+  const services = new ServiceManager(paths, new InitManager(paths), { append() {}, getServiceLogPath: () => "test.log" } as any,
+    Object.assign(new EventEmitter(), { list: () => [] }) as any);
+  const host = services["hostClient"];
+  const workers: MaiBotInstanceStatus[] = [
+    { id: "first", name: "First", status: "running" },
+    { id: "second", name: "Second", status: "stopped" },
+  ];
+  const controls: string[] = [];
+  host.detect = async () => "host";
+  host.status = async () => workers.map((worker) => ({ ...worker }));
+  host.control = async (action, id) => {
+    controls.push(`${action}:${id}`);
+    const worker = workers.find((item) => item.id === id)!;
+    worker.status = action === "stop" ? "stopped" : "running";
+    return { ...worker };
+  };
+  services["areReadyPortsOpen"] = async () => true;
+  services["states"].set("maibot", { managed: true, hostOnly: true, status: "running", health: "ready" });
+  try {
+    await services.detectMaiBotLaunchMode();
+    services.selectMaiBotInstance("second");
+    await expect(services.runLauncherAction("maibot", "start", "first")).rejects.toThrow("实例已切换");
+    const started = await services.runLauncherAction("maibot", "start", "second");
+    expect(started.maibotHost?.instance?.status).toBe("running");
+    const stopped = await services.runLauncherAction("maibot", "stop", "second");
+    expect(stopped.status).toBe("running");
+    expect(stopped.maibotHost?.instance?.status).toBe("stopped");
+    expect(workers[0].status).toBe("running");
+    expect(controls).toEqual(["start:second", "stop:second"]);
+
+    host.detect = async () => "legacy";
+    const oldProcess = { ...stopped, maibotHost: undefined, status: "stopped" as const };
+    services.stop = async (id) => { expect(id).toBe("maibot"); return oldProcess; };
+    expect(await services.runLauncherAction("maibot", "stop")).toBe(oldProcess);
+  } finally { services.dispose(); }
 });
 
 test("first installation selects the latest compatible stable package and later starts do not query or upgrade", async () => {

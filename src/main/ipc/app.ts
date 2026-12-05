@@ -18,7 +18,7 @@ import { fetchMirrorManifest, isOfficialLauncherDownloadUrl, withDownloadFallbac
 import { resolveMaiBotUpdateTarget } from "../../shared/maibot-update-target";
 import { isWindowsLongPathError } from "../../shared/windows-long-path";
 import { enableWindowsLongPaths, windowsLongPathsEnabled } from "../services/windows-long-path";
-import { LauncherAutoStart, readOpenAtLogin, saveOpenAtLogin } from "../services/launcher-startup";
+import { LauncherAutoStart, LauncherStartupCoordinator, readOpenAtLogin, saveOpenAtLogin } from "../services/launcher-startup";
 import { createWriteStream, existsSync, writeFileSync, type WriteStream } from "node:fs";
 import {
   mkdir,
@@ -1624,7 +1624,16 @@ export function registerAppIpc({
       showMainWindow();
       dialog.showErrorBox("自动启动服务失败", error instanceof Error ? error.message : String(error));
     });
-  const cancelAutoStart = (): void => autoStart.cancel();
+  const startup = new LauncherStartupCoordinator(
+    autoStart,
+    () => serviceManager.detectMaiBotLaunchMode(),
+    async () => {
+      logStore.append("desktop", "system", "启动器就绪，自动启动 MaiBot 宿主");
+      await withLongPathRepair(() => resourceLocationManager.withRuntimeActivity(() => serviceManager.startMaiBotHost()));
+    },
+    (message) => logStore.append("desktop", "system", `MaiBot 宿主启动检查失败：${message}`),
+  );
+  const cancelAutoStart = (): void => startup.cancel();
   app.on("before-quit", cancelAutoStart);
 
   const buildSnapshot = async (
@@ -1655,7 +1664,7 @@ export function registerAppIpc({
 
   const broadcastSnapshot = async (): Promise<void> => {
     const snapshot = await buildSnapshot();
-    autoStart.consider(snapshot);
+    startup.consider(snapshot);
     const window = getMainWindow();
     if (!window || window.isDestroyed()) {
       return;
@@ -1896,7 +1905,7 @@ export function registerAppIpc({
   ipcMain.handle("desktop:getSnapshot", async (): Promise<DesktopSnapshot> => {
     await serviceManager.refresh();
     const snapshot = await buildSnapshot();
-    autoStart.consider(snapshot);
+    startup.consider(snapshot);
     scheduleInitDependencyRefresh();
     scheduleRemoteModuleVersionsRefresh();
     return snapshot;
@@ -2462,9 +2471,9 @@ export function registerAppIpc({
 
   ipcMain.handle(
     "services:start",
-    async (_event, serviceId: ServiceId): Promise<ServiceDescriptor> => {
+    async (_event, serviceId: ServiceId, expectedBotId?: string): Promise<ServiceDescriptor> => {
       autoStart.cancel();
-      const descriptor = await serviceManager.start(serviceId);
+      const descriptor = await serviceManager.runLauncherAction(serviceId, "start", expectedBotId);
       await broadcastSnapshot();
       return descriptor;
     },
@@ -2472,9 +2481,9 @@ export function registerAppIpc({
 
   ipcMain.handle(
     "services:stop",
-    async (_event, serviceId: ServiceId): Promise<ServiceDescriptor> => {
+    async (_event, serviceId: ServiceId, expectedBotId?: string): Promise<ServiceDescriptor> => {
       autoStart.cancel();
-      const descriptor = await serviceManager.stop(serviceId);
+      const descriptor = await serviceManager.runLauncherAction(serviceId, "stop", expectedBotId);
       await broadcastSnapshot();
       return descriptor;
     },
@@ -2484,7 +2493,7 @@ export function registerAppIpc({
     "services:restart",
     async (_event, serviceId: ServiceId): Promise<ServiceDescriptor> => {
       autoStart.cancel();
-      const descriptor = await serviceManager.restart(serviceId);
+      const descriptor = await serviceManager.runLauncherAction(serviceId, "restart");
       await broadcastSnapshot();
       return descriptor;
     },
@@ -2495,7 +2504,7 @@ export function registerAppIpc({
     async (): Promise<ServiceDescriptor[]> => {
       autoStart.cancel();
       try {
-        return await serviceManager.startAll();
+        return await serviceManager.runLauncherGroupAction("start");
       } finally {
         await broadcastSnapshot();
       }
@@ -2504,9 +2513,38 @@ export function registerAppIpc({
 
   ipcMain.handle("services:stopAll", async (): Promise<ServiceDescriptor[]> => {
     autoStart.cancel();
-    const services = await serviceManager.stopAll();
+    const services = await serviceManager.runLauncherGroupAction("stop");
     await broadcastSnapshot();
     return services;
+  });
+
+  ipcMain.handle("services:selectMaiBotInstance", (_event, botId: unknown): void => {
+    if (botId !== null && (typeof botId !== "string" || !/^[0-9a-f]{32}$/u.test(botId))) {
+      throw new Error("无效的麦麦实例 ID");
+    }
+    serviceManager.selectMaiBotInstance(botId);
+  });
+
+  ipcMain.handle("services:startMaiBotHost", async (): Promise<ServiceDescriptor> => {
+    cancelAutoStart();
+    const service = await serviceManager.startMaiBotHost();
+    await broadcastSnapshot();
+    return service;
+  });
+
+  ipcMain.handle("services:prepareMaiBotWebui", async (): Promise<ServiceDescriptor> => {
+    autoStart.cancel();
+    const service = await serviceManager.prepareMaiBotWebui();
+    await broadcastSnapshot();
+    return service;
+  });
+
+  ipcMain.handle("services:stopMaiBotHost", async (): Promise<ServiceDescriptor> => {
+    cancelAutoStart();
+    if (await serviceManager.detectMaiBotLaunchMode() !== "host") throw new Error("当前 MaiBot 未提供独立宿主管理");
+    const service = await serviceManager.stop("maibot");
+    await broadcastSnapshot();
+    return service;
   });
 
   ipcMain.handle("services:refresh", async (): Promise<ServiceDescriptor[]> => {

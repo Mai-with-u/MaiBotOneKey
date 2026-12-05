@@ -209,14 +209,19 @@ const desktopBridge: DesktopBridge = {
       ipcRenderer.invoke("pythonDeps:installVersion", request) as Promise<PythonPackageInstallResult>,
   },
   services: {
-    start: (serviceId: ServiceId) =>
-      ipcRenderer.invoke("services:start", serviceId) as Promise<ServiceDescriptor>,
-    stop: (serviceId: ServiceId) =>
-      ipcRenderer.invoke("services:stop", serviceId) as Promise<ServiceDescriptor>,
+    start: (serviceId: ServiceId, expectedBotId?: string) =>
+      ipcRenderer.invoke("services:start", serviceId, expectedBotId) as Promise<ServiceDescriptor>,
+    stop: (serviceId: ServiceId, expectedBotId?: string) =>
+      ipcRenderer.invoke("services:stop", serviceId, expectedBotId) as Promise<ServiceDescriptor>,
     restart: (serviceId: ServiceId) =>
       ipcRenderer.invoke("services:restart", serviceId) as Promise<ServiceDescriptor>,
     startAll: () => ipcRenderer.invoke("services:startAll") as Promise<ServiceDescriptor[]>,
     stopAll: () => ipcRenderer.invoke("services:stopAll") as Promise<ServiceDescriptor[]>,
+    selectMaiBotInstance: (botId: string | null) =>
+      ipcRenderer.invoke("services:selectMaiBotInstance", botId) as Promise<void>,
+    startMaiBotHost: () => ipcRenderer.invoke("services:startMaiBotHost") as Promise<ServiceDescriptor>,
+    prepareMaiBotWebui: () => ipcRenderer.invoke("services:prepareMaiBotWebui") as Promise<ServiceDescriptor>,
+    stopMaiBotHost: () => ipcRenderer.invoke("services:stopMaiBotHost") as Promise<ServiceDescriptor>,
     refresh: () => ipcRenderer.invoke("services:refresh") as Promise<ServiceDescriptor[]>,
     saveCommandConfig: (config: ServiceCommandUpdate) =>
       ipcRenderer.invoke("services:saveCommandConfig", config) as Promise<ServiceCommandConfig[]>,

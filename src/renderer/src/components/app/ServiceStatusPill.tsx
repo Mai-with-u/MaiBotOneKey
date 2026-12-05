@@ -26,6 +26,16 @@ export function servicePillState(
   operation: string | undefined,
 ): { tone: PillTone; label: string } {
   if (operation) return { tone: "busy", label: `正在${operation}` };
+  if (service?.maibotHost && service.status === "running" && service.health === "ready") {
+    switch (service.maibotHost.instance?.status) {
+      case "running": return { tone: "on", label: "实例运行中" };
+      case "starting": return { tone: "busy", label: "实例启动中" };
+      case "stopping": return { tone: "busy", label: "实例停止中" };
+      case "error": return { tone: "error", label: "实例出错" };
+      case "stopped": return { tone: "off", label: "实例未启动" };
+      default: return { tone: "off", label: "宿主已就绪" };
+    }
+  }
   switch (service?.status) {
     case "running":
       return service.health === "ready" ? { tone: "on", label: "运行中" } : { tone: "busy", label: "等待就绪" };
@@ -55,6 +65,7 @@ export function ServiceStatusPill({
   operation,
   transitioning,
   active,
+  primaryDisabled = transitioning,
   primaryLabel,
   onPrimary,
   webuiUrl,
@@ -63,6 +74,7 @@ export function ServiceStatusPill({
   onStartAll,
   onStartService,
   onStopAll,
+  onToggleMaiBotHost,
   qqBackendName,
   qqBackendAvailable,
 }: {
@@ -71,6 +83,7 @@ export function ServiceStatusPill({
   transitioning: boolean;
   /** 是否有服务进程在跑：决定主键是启动还是停止 */
   active: boolean;
+  primaryDisabled?: boolean;
   primaryLabel: string;
   onPrimary: () => void;
   webuiUrl?: string;
@@ -80,12 +93,14 @@ export function ServiceStatusPill({
   onStartAll: () => void;
   onStartService: (id: ServiceId) => void;
   onStopAll: () => void;
+  onToggleMaiBotHost?: () => void;
   qqBackendName: string;
   qqBackendAvailable: boolean;
 }): React.JSX.Element {
   const { tone, label } = servicePillState(service, operation);
-  const uptime = useUptime(service?.startedAt, service?.status === "running");
-  const meta = tone === "error" ? service?.error || service?.detail || "" : tone === "on" ? uptime : "";
+  const instance = service?.maibotHost?.instance;
+  const uptime = useUptime(service?.maibotHost ? instance?.startedAt : service?.startedAt, tone === "on");
+  const meta = tone === "error" ? instance?.error || service?.error || service?.detail || "" : tone === "on" ? uptime : "";
 
   const copyUrl = () => {
     if (!webuiUrl) return;
@@ -104,8 +119,8 @@ export function ServiceStatusPill({
       <button
         aria-label={primaryLabel}
         className="app-service-pill-key"
-        data-primary={!active && !transitioning ? "true" : undefined}
-        disabled={transitioning}
+        data-primary={!active && !primaryDisabled ? "true" : undefined}
+        disabled={primaryDisabled}
         onClick={onPrimary}
         title={primaryLabel}
         type="button"
@@ -144,26 +159,33 @@ export function ServiceStatusPill({
             </DropdownMenuPrimitive.Item>
             <DropdownMenuPrimitive.Separator className="my-1.5 h-px bg-border" />
             <DropdownMenuPrimitive.Label className={menuLabelClassName}>服务</DropdownMenuPrimitive.Label>
-            <DropdownMenuPrimitive.Item className={menuItemClassName} disabled={transitioning} onSelect={onStartAll}>
+            {!service?.maibotHost && <DropdownMenuPrimitive.Item className={menuItemClassName} disabled={transitioning} onSelect={onStartAll}>
               <Play className="size-3.5" />
               启动全部服务
-            </DropdownMenuPrimitive.Item>
-            <DropdownMenuPrimitive.Item
+            </DropdownMenuPrimitive.Item>}
+            {!service?.maibotHost && <DropdownMenuPrimitive.Item
               className={menuItemClassName}
               disabled={transitioning || !service || service.status === "running"}
               onSelect={() => onStartService("maibot")}
             >
               <Play className="size-3.5" />
               启动 MaiBot
-            </DropdownMenuPrimitive.Item>
-            <DropdownMenuPrimitive.Item
+            </DropdownMenuPrimitive.Item>}
+            {service?.maibotHost ? <DropdownMenuPrimitive.Item
+              className={menuItemClassName}
+              disabled={transitioning || !onToggleMaiBotHost}
+              onSelect={onToggleMaiBotHost}
+            >
+              {service.managed ? <Square className="size-3.5" /> : <Play className="size-3.5" />}
+              {service.managed ? "关闭宿主与 WebUI" : "启动宿主与 WebUI"}
+            </DropdownMenuPrimitive.Item> : <DropdownMenuPrimitive.Item
               className={menuItemClassName}
               disabled={transitioning || !qqBackendAvailable}
               onSelect={() => onStartService("napcat")}
             >
               <Play className="size-3.5" />
               启动 {qqBackendName}
-            </DropdownMenuPrimitive.Item>
+            </DropdownMenuPrimitive.Item>}
             <DropdownMenuPrimitive.Item
               className={cn(menuItemClassName, "text-destructive focus:text-destructive")}
               disabled={transitioning || !active}

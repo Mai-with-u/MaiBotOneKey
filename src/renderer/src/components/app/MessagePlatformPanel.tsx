@@ -2177,7 +2177,7 @@ export function MessagePlatformPanel({
                       </Button>
                     </DropdownMenu.Trigger>
                     <DropdownMenu.Portal>
-                      <DropdownMenu.Content align="end" className={cn("z-[110] max-h-64 min-w-40 overflow-y-auto border border-border bg-popover p-1 text-sm text-popover-foreground shadow-lg", useRetroStyle ? "rounded-none" : "rounded-md")} sideOffset={4}>
+                      <DropdownMenu.Content align="end" className={cn("app-service-menu z-[110] max-h-64 min-w-40 overflow-y-auto border border-border bg-popover p-1 text-sm text-popover-foreground shadow-lg", useRetroStyle ? "rounded-none" : "rounded-md")} sideOffset={4}>
                         <DropdownMenu.RadioGroup
                           value={selectedMaiBotTarget?.name ?? ""}
                           onValueChange={(version) => {

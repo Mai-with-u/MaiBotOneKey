@@ -63,6 +63,15 @@ export interface ServiceDescriptor {
   startedAt?: number;
   stoppedAt?: number;
   error?: string;
+  maibotHost?: { instance: MaiBotInstanceStatus | null };
+}
+
+export interface MaiBotInstanceStatus {
+  id: string;
+  name: string;
+  status: ServiceStatus;
+  startedAt?: number;
+  error?: string;
 }
 
 export interface ServiceCommandConfig {
@@ -743,11 +752,15 @@ export interface DesktopBridge {
     installVersion: (request: PythonPackageInstallRequest) => Promise<PythonPackageInstallResult>;
   };
   services: {
-    start: (serviceId: ServiceId) => Promise<ServiceDescriptor>;
-    stop: (serviceId: ServiceId) => Promise<ServiceDescriptor>;
+    start: (serviceId: ServiceId, expectedBotId?: string) => Promise<ServiceDescriptor>;
+    stop: (serviceId: ServiceId, expectedBotId?: string) => Promise<ServiceDescriptor>;
     restart: (serviceId: ServiceId) => Promise<ServiceDescriptor>;
     startAll: () => Promise<ServiceDescriptor[]>;
     stopAll: () => Promise<ServiceDescriptor[]>;
+    selectMaiBotInstance: (botId: string | null) => Promise<void>;
+    startMaiBotHost: () => Promise<ServiceDescriptor>;
+    prepareMaiBotWebui: () => Promise<ServiceDescriptor>;
+    stopMaiBotHost: () => Promise<ServiceDescriptor>;
     refresh: () => Promise<ServiceDescriptor[]>;
     saveCommandConfig: (config: ServiceCommandUpdate) => Promise<ServiceCommandConfig[]>;
     resetCommandConfig: (serviceId: ServiceId) => Promise<ServiceCommandConfig[]>;

@@ -23,6 +23,7 @@ export interface WebviewControls {
   navigate: (path: string) => void;
   /** Asks the embedded WebUI to collapse or expand its sidebar. */
   setSidebarCollapsed: (collapsed: boolean) => void;
+  readSelectedMaiBotInstance: () => Promise<string | null | undefined>;
   currentUrl: string;
 }
 
@@ -49,6 +50,7 @@ interface WebviewPanelProps {
   onMessagePlatformRequest?: () => void;
   /** The embedded MaiBot WebUI reports its sidebar width here; 0 means no sidebar. */
   onWebuiLayout?: (layout: WebuiLayout) => void;
+  onMaiBotInstanceSelection?: (botId: string | null) => void;
   controlsRef?: MutableRefObject<WebviewControls | null>;
 }
 
@@ -122,6 +124,7 @@ export function WebviewPanel({
   onWebuiIdentity,
   onMessagePlatformRequest,
   onWebuiLayout,
+  onMaiBotInstanceSelection,
   controlsRef,
 }: WebviewPanelProps): React.JSX.Element {
   const webviewRef = useRef<WebviewElement | null>(null);
@@ -263,6 +266,25 @@ export function WebviewPanel({
     externalOpen(currentUrl);
   }, [currentUrl]);
 
+  const readSelectedMaiBotInstance = useCallback(async (): Promise<string | null | undefined> => {
+    const webview = webviewRef.current;
+    const target = URL.parse(url);
+    if (!domReadyRef.current || !webview?.executeJavaScript || !target ||
+      !["http:", "https:"].includes(target.protocol) ||
+      !["127.0.0.1", "localhost", "[::1]"].includes(target.hostname)) return undefined;
+    const origin = JSON.stringify(target.origin);
+    try {
+      const selected = await webview.executeJavaScript(`(() => {
+        if (location.origin !== ${origin}) return;
+        const pinned = sessionStorage.getItem("maibot-selected-bot:" + location.origin);
+        return pinned === null ? undefined : pinned || null;
+      })()`);
+      return selected === null || (typeof selected === "string" && /^[0-9a-f]{32}$/u.test(selected)) ? selected : undefined;
+    } catch {
+      return undefined;
+    }
+  }, [url]);
+
   useEffect(() => {
     if (!controlsRef) return;
     const navigate = (path: string) => {
@@ -285,9 +307,9 @@ export function WebviewPanel({
         // A navigation may temporarily detach the guest.
       }
     };
-    controlsRef.current = { refresh: () => void refresh(), openExternal, navigate, setSidebarCollapsed, currentUrl };
+    controlsRef.current = { refresh: () => void refresh(), openExternal, navigate, setSidebarCollapsed, currentUrl, readSelectedMaiBotInstance };
     return () => { controlsRef.current = null; };
-  }, [controlsRef, currentUrl, openExternal, refresh]);
+  }, [controlsRef, currentUrl, openExternal, readSelectedMaiBotInstance, refresh]);
 
   useShortcut("Mod+R", refresh, { enabled: active });
   useShortcut("Mod+Shift+O", openExternal, { enabled: active });
@@ -496,16 +518,25 @@ export function WebviewPanel({
   }, [loadState, reloadKey, remountWebview]);
 
   useEffect(() => {
-    if (!readMaiBotAppearance) return;
+    if (!readMaiBotAppearance && !onMaiBotInstanceSelection) return;
     let disposed = false;
     let reading = false;
+    let previousSelection: string | null | undefined;
     const sync = async (): Promise<void> => {
       const webview = webviewRef.current;
       if (disposed || reading || !domReadyRef.current || loadStateRef.current !== "ready" || !webview?.executeJavaScript) return;
       reading = true;
       try {
-        const theme = parseMaiBotTheme(await webview.executeJavaScript(READ_MAIBOT_THEME_SCRIPT));
-        if (!disposed && theme) rememberMaiBotTheme(theme);
+        const [theme, selected] = await Promise.all([
+          readMaiBotAppearance ? webview.executeJavaScript(READ_MAIBOT_THEME_SCRIPT).then(parseMaiBotTheme) : undefined,
+          onMaiBotInstanceSelection ? readSelectedMaiBotInstance() : undefined,
+        ]);
+        if (disposed) return;
+        if (theme) rememberMaiBotTheme(theme);
+        if (selected !== undefined && selected !== previousSelection) {
+          previousSelection = selected;
+          onMaiBotInstanceSelection?.(selected);
+        }
       } catch {
         // Navigation and a stopped WebUI can temporarily interrupt reading.
       } finally {
@@ -515,7 +546,7 @@ export function WebviewPanel({
     void sync();
     const timer = window.setInterval(() => void sync(), 1000);
     return () => { disposed = true; window.clearInterval(timer); };
-  }, [readMaiBotAppearance, reloadKey, url]);
+  }, [onMaiBotInstanceSelection, readMaiBotAppearance, readSelectedMaiBotInstance, reloadKey, url]);
 
   const showWebview = loadState === "ready";
   const toolbar = (

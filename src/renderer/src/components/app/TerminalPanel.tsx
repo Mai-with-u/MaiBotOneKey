@@ -282,13 +282,16 @@ export function TerminalPanel({
     ? `${activeSession.cwd}${activeCommandText ? ` · ${activeCommandText}` : ""}`
     : (activeCommandText ?? "启动命令会在服务启动后显示");
   const canCreateUserTerminal = Boolean(window.maibotDesktop?.pty && maibotRoot);
-  const activeProcessStatus = activeTerminal.kind === "service" ? activeService?.status : activeSession?.status;
+  const activeInstance = activeService?.maibotHost?.instance;
+  const activeProcessStatus = activeTerminal.kind === "service"
+    ? activeService?.maibotHost ? activeInstance?.status : activeService?.status
+    : activeSession?.status;
   const activeProcessRunning = activeProcessStatus === "running";
   const activeProcessTransitioning = activeProcessStatus === "starting" || activeProcessStatus === "stopping";
   const terminalActionBusy = terminalActionSessionId === activeTerminal.sessionId || activeProcessTransitioning ||
     (activeTerminal.kind === "service" && Boolean(serviceActionBusy));
   const canControlActiveTerminal = activeTerminal.kind === "service"
-    ? Boolean(window.maibotDesktop && activeService)
+    ? Boolean(window.maibotDesktop && activeService && (!activeService.maibotHost || activeInstance))
     : Boolean(window.maibotDesktop?.pty && (activeSession?.cwd || maibotRoot));
 
   useEffect(() => {
@@ -1019,7 +1022,7 @@ export function TerminalPanel({
             disabled={!canControlActiveTerminal || terminalActionBusy}
             onClick={toggleActiveTerminal}
             size="sm"
-            title={`${activeProcessRunning ? "中止" : "启动"} ${activeService?.name ?? activeTerminal.title}`}
+            title={`${activeProcessRunning ? "中止" : "启动"} ${activeInstance?.name ?? activeService?.name ?? activeTerminal.title}`}
             variant={activeProcessRunning ? "destructive" : "outline"}
           >
             {terminalActionBusy ? <Loader2 className="animate-spin" /> : activeProcessRunning ? <Square /> : <Play />}

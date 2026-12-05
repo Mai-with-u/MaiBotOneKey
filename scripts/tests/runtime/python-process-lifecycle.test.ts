@@ -1,7 +1,53 @@
 import { expect, test } from "bun:test";
 import type { ChildProcess } from "node:child_process";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { RuntimePaths } from "../../../src/shared/contracts";
 import { PythonDependencyManager } from "../../../src/main/services/python-dependency-manager";
+
+test("normal launches reuse source dependency checks until declarations or installed packages change", async () => {
+  const root = await mkdtemp(join(tmpdir(), "maibot-startup-deps-"));
+  try {
+    const pythonEnvRoot = join(root, "python");
+    const distribution = join(pythonEnvRoot, "Lib", "site-packages", "demo-1.0.dist-info");
+    const project = join(root, "pyproject.toml");
+    await mkdir(distribution, { recursive: true });
+    await writeFile(join(pythonEnvRoot, "python.exe"), "");
+    await writeFile(join(distribution, "METADATA"), "Version: 1.0");
+    const writeProject = (version: string, dependency: string) => writeFile(project, `[project]\nversion = "${version}"\ndependencies = ["${dependency}"]\n`);
+    await writeProject("1", "demo>=1");
+
+    let preparations = 0;
+    let scans = 0;
+    const manager = () => {
+      const instance = new PythonDependencyManager({ maibotRoot: root, pythonEnvRoot, maibotDevMode: "source" } as RuntimePaths);
+      instance.ensurePythonEnvironment = async () => [];
+      instance["getUnsatisfiedDependencySpecifiers"] = async () => [];
+      instance["getCorruptInstalledDependencySpecifiers"] = async () => { scans++; return []; };
+      instance["getPrimaryIndex"] = () => ({ url: "https://pypi.org/simple" }) as ReturnType<typeof instance["getPrimaryIndex"]>;
+      return instance;
+    };
+    const prepare = (instance = manager()) => instance.upgradeStartupDependencies(undefined, () => preparations++);
+    await prepare();
+    await prepare();
+    await mkdir(join(pythonEnvRoot, "Lib", "site-packages", "__pycache__"));
+    await writeProject("2", "demo>=1");
+    await prepare();
+    expect([preparations, scans]).toEqual([1, 1]);
+
+    await writeProject("2", "demo>=1.1");
+    await prepare();
+    await writeFile(join(distribution, "METADATA"), "Version: 1.1.0");
+    await prepare();
+    const instance = manager();
+    await instance.invalidateStartupDependencies();
+    await prepare(instance);
+    expect([preparations, scans]).toEqual([4, 4]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 test("a timed out installer closes before fallback or environment cleanup can begin", async () => {
   const manager = new PythonDependencyManager({ installRoot: process.cwd() } as RuntimePaths);

@@ -1,3 +1,4 @@
+import { SelectMenu } from "@/components/ui/select-menu";
 import { startupLogs } from "@/lib/startup-logs";
 import { getDesktopSnapshot } from "@/lib/desktop-api";
 import { watchSetupCompletion } from "@/lib/setup-completion";
@@ -214,7 +215,7 @@ export function InitializationWizard({
     await runMaiCoreStartup({
       repairFirst: true,
       startService: async () => {
-        await window.maibotDesktop?.services.start("maibot");
+        await window.maibotDesktop?.services.prepareMaiBotWebui();
       },
     });
   }, [runMaiCoreStartup]);
@@ -349,46 +350,18 @@ export function InitializationWizard({
   if (!open || step === "webui") return null;
 
   const sourceSelector = (
-                  <select
-                    aria-label="Python 依赖源"
-                    className="h-8 w-24 max-w-[8rem] shrink-0 rounded-md border border-input bg-background px-2 text-xs font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-                    disabled={
-                      !pythonDeps ||
-                      sourceSaving ||
-                      downloadRestarting ||
-                      running
-                    }
-                    onChange={(event) =>
-                      void saveDependencySource(
-                        event.target.value as PythonPackageSourcePreset,
-                      )
-                    }
-                    value={pythonDeps?.sourcePreset ?? "tuna"}
-                  >
-                    {(
-                      pythonDeps?.sourceOptions ?? [
-                        {
-                          preset: "tuna",
-                          label: "清华源",
-                          url: "https://pypi.tuna.tsinghua.edu.cn/simple",
-                        },
-                        {
-                          preset: "pypi",
-                          label: "官方 PyPI",
-                          url: "https://pypi.org/simple",
-                        },
-                        {
-                          preset: "aliyun",
-                          label: "阿里源",
-                          url: "https://mirrors.aliyun.com/pypi/simple",
-                        },
-                      ]
-                    ).map((option) => (
-                      <option key={option.preset} value={option.preset}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
+    <SelectMenu
+      aria-label="Python 依赖源"
+      className="h-8 w-24 max-w-full shrink-0 text-xs"
+      disabled={!pythonDeps || sourceSaving || downloadRestarting || running}
+      onValueChange={(preset) => void saveDependencySource(preset)}
+      options={(pythonDeps?.sourceOptions ?? [
+        { preset: "tuna", label: "清华源" },
+        { preset: "pypi", label: "官方 PyPI" },
+        { preset: "aliyun", label: "阿里源" },
+      ]).map(({ preset, label }) => ({ value: preset, label }))}
+      value={pythonDeps?.sourcePreset ?? "tuna"}
+    />
   );
 
   return (
