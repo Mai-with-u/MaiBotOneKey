@@ -83,7 +83,7 @@ def main():
     remote = json.loads(gh("release", "view", version, "--repo", REPO, "--json", "assets,isDraft"))
     assets = {asset["name"]: asset for asset in remote["assets"]}
     for path in files:
-        prior = assets.get(path.name)
+        prior = assets.get(path.name.replace(" ", "."))
         digest = "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
         if prior:
             if prior["state"] != "uploaded" or prior["digest"] != digest or prior["size"] != path.stat().st_size:
@@ -93,7 +93,8 @@ def main():
                 raise ValueError("Published release is missing assets; refusing to modify it")
             gh("release", "upload", version, str(path), "--repo", REPO)
     verified = json.loads(gh("release", "view", version, "--repo", REPO, "--json", "assets"))
-    expected = {path.name: "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest() for path in files}
+    # GitHub replaces spaces in uploaded asset names with dots.
+    expected = {path.name.replace(" ", "."): "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest() for path in files}
     if {asset["name"]: asset["digest"] for asset in verified["assets"] if asset["state"] == "uploaded"} != expected:
         raise ValueError("Uploaded assets do not match the verified build")
     gh("release", "edit", version, "--repo", REPO, "--notes-file", str(notes_path), "--draft=false", "--latest")
