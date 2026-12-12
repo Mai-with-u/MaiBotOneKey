@@ -126,6 +126,7 @@ export function createPreviewSnapshot(): DesktopSnapshot {
   networkProxySettings: {
     enabled: false,
     port: 7890,
+    bypassList: "",
   },
   initState: {
     isReady: false,

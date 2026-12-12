@@ -3,11 +3,10 @@ import { readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { NetworkProxySettings, RuntimePaths } from "../../shared/contracts";
+import { normalizeBypassList, proxyBypassRules } from "./proxy-bypass";
 
 const NETWORK_PROXY_CONFIG_FILE = "network-proxy.json";
 const DEFAULT_PROXY_PORT = 7890;
-const ELECTRON_PROXY_BYPASS_RULES = "localhost,127.0.0.1,::1,<local>";
-const PROXY_ENV_BYPASS_RULES = "localhost,127.0.0.1,::1";
 const PROXY_ENV_KEYS = [
   "HTTP_PROXY",
   "HTTPS_PROXY",
@@ -107,7 +106,7 @@ export class NetworkProxyManager {
       await defaultSession.setProxy({
         mode: "fixed_servers",
         proxyRules: localProxyUrl(settings.port),
-        proxyBypassRules: ELECTRON_PROXY_BYPASS_RULES,
+        proxyBypassRules: proxyBypassRules(this.originalProxyEnv, settings.bypassList).electron,
       });
     } else {
       await defaultSession.setProxy({ mode: "system" });
@@ -121,8 +120,9 @@ export class NetworkProxyManager {
       for (const key of FORWARDED_PROXY_ENV_KEYS) {
         process.env[key] = proxyUrl;
       }
-      process.env.NO_PROXY = PROXY_ENV_BYPASS_RULES;
-      process.env.no_proxy = PROXY_ENV_BYPASS_RULES;
+      const { environment } = proxyBypassRules(this.originalProxyEnv, settings.bypassList);
+      process.env.NO_PROXY = environment;
+      process.env.no_proxy = environment;
       return;
     }
 
@@ -141,6 +141,7 @@ function defaultNetworkProxySettings(): NetworkProxySettings {
   return {
     enabled: false,
     port: DEFAULT_PROXY_PORT,
+    bypassList: "",
   };
 }
 
@@ -148,6 +149,7 @@ function normalizeNetworkProxySettings(value: Partial<NetworkProxySettings>): Ne
   return {
     enabled: value.enabled === true,
     port: normalizeProxyPort(value.port ?? DEFAULT_PROXY_PORT),
+    bypassList: normalizeBypassList(value.bypassList),
   };
 }
 

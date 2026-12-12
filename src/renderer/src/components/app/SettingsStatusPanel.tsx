@@ -319,6 +319,7 @@ const appearanceModeOptions: Array<{ value: AppearanceMode; label: string }> = [
 const defaultNetworkProxySettings: NetworkProxySettings = {
   enabled: false,
   port: 7890,
+  bypassList: "",
 };
 
 
@@ -789,7 +790,8 @@ export function SettingsStatusPanel({
   );
   const networkProxyDirty =
     networkProxyDraft.enabled !== networkProxySettings.enabled ||
-    networkProxyDraft.port !== networkProxySettings.port;
+    networkProxyDraft.port !== networkProxySettings.port ||
+    networkProxyDraft.bypassList !== networkProxySettings.bypassList;
   const sourceSettingsDirty = Boolean(
     sourceSettings &&
     sourceSettingsDraft &&
@@ -797,7 +799,7 @@ export function SettingsStatusPanel({
   );
   useEffect(() => {
     setNetworkProxyDraft(networkProxySettings);
-  }, [networkProxySettings.enabled, networkProxySettings.port]);
+  }, [networkProxySettings.enabled, networkProxySettings.port, networkProxySettings.bypassList]);
 
   const loadSourceSettings = useCallback(async () => {
     const settings = await window.maibotDesktop?.launcher.getSourceSettings();
@@ -1410,6 +1412,24 @@ export function SettingsStatusPanel({
                   保存代理设置
                 </Button>
               </div>
+              <label className="grid gap-1.5 text-sm font-medium">
+                代理例外（可选）
+                <textarea
+                  className="w-full resize-y rounded-md border border-input bg-card px-3 py-2 font-mono text-sm font-normal outline-none placeholder:text-muted-foreground/70 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60"
+                  disabled={busy !== null}
+                  rows={2}
+                  spellCheck={false}
+                  placeholder="model.example.test, 192.0.2.1"
+                  value={networkProxyDraft.bypassList}
+                  onChange={(event) => {
+                    const bypassList = event.currentTarget.value;
+                    setNetworkProxyDraft((current) => ({ ...current, bypassList }));
+                  }}
+                />
+                <span className="text-xs font-normal text-muted-foreground">
+                  填写域名或 IP，用逗号或换行分隔。启用时自动保留回环地址和启动时的 NO_PROXY。已运行的服务需重启后生效。
+                </span>
+              </label>
               <SettingsDivider />
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-2">
