@@ -170,6 +170,7 @@ export interface AppIconSettings {
 export interface NetworkProxySettings {
   enabled: boolean;
   port: number;
+  bypassList: string;
 }
 
 export interface RuntimePaths {
